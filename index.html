@@ -213,6 +213,7 @@
     }
     #fowCanvas { z-index: 10; }
     #drawingCanvas { z-index: 20; }
+    #wallsLayer { z-index: 24; }
 
     #tokenHoverCard {
       position: fixed;
@@ -540,6 +541,12 @@
               <span class="text-[9px] font-cinzel text-gray-500">Tamanho:</span>
               <input type="range" id="inputBrushSize" min="20" max="250" value="80" oninput="changeBrushSize(this.value)" class="w-16 h-1 bg-vampire-slate rounded appearance-none cursor-pointer accent-emerald-400">
             </div>
+            <button type="button" id="btnToggleWall" onclick="toggleWallTool()" class="px-2 py-1 rounded-lg bg-vampire-black hover:bg-vampire-slate border border-vampire-ash text-[11px] font-cinzel text-gray-400 hover:text-amber-200 transition flex items-center gap-1">
+              <span>Área</span>
+            </button>
+            <div id="wallControls" class="hidden items-center gap-1 bg-vampire-black/95 px-2 py-0.5 rounded-lg border border-amber-200/30">
+              <button type="button" onclick="deleteSelectedWall()" class="px-1.5 h-5 rounded bg-vampire-slate text-[10px] font-cinzel text-amber-100 border border-vampire-ash">Apagar área</button>
+            </div>
 
             <div class="w-[1px] h-4 bg-vampire-ash mx-1"></div>
 
@@ -556,6 +563,30 @@
               <span>URL</span>
             </button>
 
+            <button type="button" onclick="openCreatureModal()" class="px-2 py-1 rounded-lg bg-vampire-black hover:bg-vampire-slate border border-red-950 text-[11px] font-cinzel text-vampire-parchment transition flex items-center gap-1">
+              <span class="text-red-400">☠</span>
+              <span>Monstro</span>
+            </button>
+            <button type="button" onclick="openSecretModal()" class="px-2 py-1 rounded-lg bg-vampire-black hover:bg-vampire-slate border border-vampire-gold/40 text-[11px] font-cinzel text-vampire-gold transition flex items-center gap-1">
+              <span>✧</span>
+              <span>Segredo</span>
+            </button>
+            <div id="secretControls" class="hidden items-center gap-1 bg-vampire-black/95 px-2 py-0.5 rounded-lg border border-vampire-gold/30">
+              <span id="selectedSecretLabel" class="text-[10px] font-cinzel text-gray-400 max-w-[80px] truncate">Segredo</span>
+              <button type="button" onclick="previewSelectedSecret()" class="px-1.5 h-5 rounded bg-vampire-slate text-[10px] font-cinzel text-vampire-parchment border border-vampire-ash">Ver</button>
+              <button type="button" onclick="editSelectedSecret()" class="px-1.5 h-5 rounded bg-vampire-slate text-[10px] font-cinzel text-vampire-gold border border-vampire-ash">Texto</button>
+              <button type="button" onclick="rehideSelectedSecret()" class="px-1.5 h-5 rounded bg-vampire-slate text-[10px] font-cinzel text-gray-300 border border-vampire-ash">Esconder</button>
+              <button type="button" onclick="deleteSelectedSecret()" title="Apagar segredo" class="w-5 h-5 rounded bg-vampire-slate hover:bg-red-950 text-gray-400 text-xs border border-vampire-ash">🗑</button>
+            </div>
+            <div id="creatureControls" class="hidden items-center gap-1 bg-vampire-black/95 px-2 py-0.5 rounded-lg border border-red-950">
+              <span id="selectedCreatureLabel" class="text-[10px] font-cinzel text-gray-400 max-w-[90px] truncate">Monstro</span>
+              <button type="button" onclick="modifySelectedCreatureSize(-8)" title="Diminuir" class="w-5 h-5 rounded bg-vampire-slate text-gray-300 text-xs border border-vampire-ash">-</button>
+              <button type="button" onclick="modifySelectedCreatureSize(8)" title="Aumentar" class="w-5 h-5 rounded bg-vampire-slate text-gray-300 text-xs border border-vampire-ash">+</button>
+              <button type="button" onclick="renameSelectedCreature()" class="px-1.5 h-5 rounded bg-vampire-slate text-[10px] font-cinzel text-vampire-parchment border border-vampire-ash">Nome</button>
+              <button type="button" onclick="editSelectedCreatureAbility()" class="px-1.5 h-5 rounded bg-vampire-slate text-[10px] font-cinzel text-vampire-gold border border-vampire-ash">Habilidade</button>
+              <button type="button" onclick="deleteSelectedCreature()" title="Apagar monstro" class="w-5 h-5 rounded bg-vampire-slate hover:bg-red-950 text-gray-400 text-xs border border-vampire-ash">🗑</button>
+            </div>
+
             <!-- Limpar Imagem -->
             <button onclick="clearSharedImage()" title="Remove a imagem que está na mesa" class="px-2 py-1 rounded-lg bg-vampire-driedBlood/50 hover:bg-vampire-driedBlood text-red-200 border border-red-950 text-[11px] font-cinzel transition flex items-center gap-1">
               <i data-lucide="x" class="w-3 h-3"></i>
@@ -565,6 +596,9 @@
         </div>
 
         <div id="mapLayerBar" class="hidden items-center gap-1 overflow-x-auto mb-2 flex-shrink-0"></div>
+        <p id="sceneSaveStatus" class="hidden text-[10px] font-cinzel text-vampire-goldMuted mb-1"></p>
+        <p id="secretPlaceHint" class="hidden text-[10px] font-cinzel text-vampire-gold mb-1">Arraste no cenário para marcar a área secreta. Esc cancela.</p>
+        <p id="wallPlaceHint" class="hidden text-[10px] font-cinzel text-amber-200/90 mb-1">Arraste um quadrado. Só você vê a marca. Dentro, a névoa só sai com o seu pincel. Fora, o token abre um trecho em volta e o que abriu continua aberto. Esc cancela.</p>
 
         <!-- Tokens Action Bar + Desenho Tático Livre -->
         <div class="flex items-center justify-between gap-2 mb-2 z-20 flex-shrink-0 flex-wrap">
@@ -657,8 +691,11 @@
             <!-- Pincel Cursor Overlay (Névoa) -->
             <div id="brushCursor" class="fixed rounded-full border-2 border-emerald-400/80 bg-emerald-400/10 pointer-events-none hidden z-[100] transition-transform duration-75" style="transform: translate(-50%, -50%);"></div>
 
+            <div id="secretsLayer" class="absolute inset-0 z-[19] overflow-hidden pointer-events-none"></div>
+            <div id="wallsLayer" class="absolute inset-0 overflow-hidden pointer-events-none touch-none"></div>
             <!-- Tokens Layer Container (z-20) -->
             <div id="tokensLayer" class="absolute inset-0 z-20 overflow-hidden pointer-events-none"></div>
+            <div id="creaturesLayer" class="absolute inset-0 z-[21] overflow-hidden pointer-events-none"></div>
           </div>
 
           <!-- Fullscreen Button -->
@@ -992,6 +1029,11 @@
                 Anexar PDF
                 <input type="file" id="sheetPdfInput" accept="application/pdf,.pdf" class="hidden" onchange="handleSheetPdfUpload(event)">
               </label>
+              <label class="py-1.5 rounded-lg bg-vampire-black hover:bg-vampire-slate border border-vampire-ash text-[11px] font-cinzel text-vampire-parchment text-center cursor-pointer">
+                Anexar JSON
+                <input type="file" id="sheetJsonInput" accept="application/json,.json" class="hidden" onchange="handleSheetJsonUpload(event)">
+              </label>
+              <button type="button" id="btnDownloadAllSheets" onclick="downloadAllSheetsZip()" class="hidden py-1.5 rounded-lg bg-vampire-black hover:bg-vampire-slate border border-vampire-gold/40 text-[11px] font-cinzel text-vampire-gold">Baixar todas</button>
             </div>
             <p id="sheetImportStatus" class="text-[10px] font-cinzel text-vampire-goldMuted leading-snug"></p>
             <p id="sheetTokenHint" class="text-[10px] font-cinzel text-gray-500 leading-snug"></p>
@@ -1099,6 +1141,7 @@
   </div>
 
   <div id="tokenHoverCard" class="hidden"></div>
+  <div id="powerNotePop" class="hidden fixed z-[80] max-w-[240px] p-2 rounded-lg bg-vampire-black border border-vampire-gold/40 text-[10px] font-cinzel text-vampire-parchment leading-snug shadow-2xl"></div>
 
   <div id="sheetModal" class="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-6">
     <div class="bg-vampire-obsidian border-2 border-vampire-gold/30 rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl gothic-border">
@@ -1109,7 +1152,69 @@
       <div id="sheetModalBody" class="overflow-y-auto p-3 sm:p-4"></div>
       <div class="px-4 py-2 border-t border-vampire-ash flex items-center justify-between gap-3 flex-shrink-0">
         <span id="sheetSaveStatus" class="text-[10px] font-cinzel text-vampire-goldMuted">As alterações ficam salvas neste navegador.</span>
-        <button type="button" onclick="closeSheetModal()" class="px-3 py-1.5 rounded-lg bg-vampire-slate hover:bg-vampire-ash text-xs font-cinzel text-vampire-parchment border border-vampire-ash">Fechar</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="downloadEditingSheet()" class="px-3 py-1.5 rounded-lg bg-vampire-black hover:bg-vampire-slate text-xs font-cinzel text-vampire-gold border border-vampire-gold/40">Baixar</button>
+          <button type="button" onclick="closeSheetModal()" class="px-3 py-1.5 rounded-lg bg-vampire-slate hover:bg-vampire-ash text-xs font-cinzel text-vampire-parchment border border-vampire-ash">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="secretModal" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-vampire-obsidian border border-vampire-gold/40 rounded-2xl w-full max-w-md p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-gothic text-lg text-vampire-parchment">Segredo no cenário</h3>
+        <button type="button" onclick="closeSecretModal()" class="text-gray-400 hover:text-white" aria-label="Fechar">✕</button>
+      </div>
+      <label class="block text-[11px] font-cinzel text-gray-400">Mensagem ao descobrir
+        <textarea id="secretMessageInput" rows="3" maxlength="400" placeholder="O que os jogadores encontram" class="mt-1 w-full bg-vampire-black border border-vampire-ash rounded-lg px-2 py-1.5 text-xs text-vampire-parchment font-sans"></textarea>
+      </label>
+      <label class="py-1.5 px-3 rounded-lg bg-vampire-black border border-vampire-gold/30 text-[11px] font-cinzel text-vampire-gold inline-block cursor-pointer">
+        Imagem do item
+        <input type="file" id="secretFileInput" accept="image/*" class="hidden" onchange="handleSecretFile(event)">
+      </label>
+      <p id="secretImageStatus" class="text-[10px] font-cinzel text-gray-500">Opcional. PNG transparente aparece sem fundo. Depois é só arrastar a área no mapa.</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeSecretModal()" class="px-3 py-1.5 rounded-lg border border-vampire-ash text-xs font-cinzel text-gray-400">Cancelar</button>
+        <button type="button" onclick="beginSecretPlacement()" class="px-3 py-1.5 rounded-lg bg-vampire-slate border border-vampire-gold/40 text-xs font-cinzel text-vampire-gold">Marcar área</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="secretReveal" class="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-vampire-obsidian border border-vampire-gold/50 rounded-2xl w-full max-w-md p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between gap-3">
+        <h3 class="font-gothic text-lg text-vampire-gold">Descoberta</h3>
+        <button type="button" onclick="closeSecretReveal()" class="text-gray-400 hover:text-white" aria-label="Fechar">✕</button>
+      </div>
+      <img id="secretRevealImg" alt="" class="hidden max-h-64 w-full object-contain">
+      <p id="secretRevealText" class="text-sm font-cinzel text-vampire-parchment leading-relaxed whitespace-pre-wrap"></p>
+      <div class="flex justify-end">
+        <button type="button" onclick="closeSecretReveal()" class="px-3 py-1.5 rounded-lg bg-vampire-slate border border-vampire-ash text-xs font-cinzel text-vampire-parchment">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="creatureModal" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-vampire-obsidian border border-red-950 rounded-2xl w-full max-w-md p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-gothic text-lg text-vampire-parchment">Monstro no cenário</h3>
+        <button type="button" onclick="closeCreatureModal()" class="text-gray-400 hover:text-white" aria-label="Fechar">✕</button>
+      </div>
+      <label class="block text-[11px] font-cinzel text-gray-400">Nome
+        <input type="text" id="creatureNameInput" maxlength="28" placeholder="Ex: Xerife" class="mt-1 w-full bg-vampire-black border border-vampire-ash rounded-lg px-2 py-1.5 text-sm text-vampire-parchment font-cinzel">
+      </label>
+      <label class="block text-[11px] font-cinzel text-gray-400">Habilidade (aparece ao passar o mouse)
+        <textarea id="creatureAbilityInput" rows="3" maxlength="280" placeholder="O que ele faz quando entra em cena" class="mt-1 w-full bg-vampire-black border border-vampire-ash rounded-lg px-2 py-1.5 text-xs text-vampire-parchment font-sans"></textarea>
+      </label>
+      <label class="py-1.5 px-3 rounded-lg bg-vampire-black border border-vampire-gold/30 text-[11px] font-cinzel text-vampire-gold inline-block cursor-pointer">
+        Imagem
+        <input type="file" id="creatureFileInput" accept="image/*" class="hidden" onchange="handleCreatureFile(event)">
+      </label>
+      <p id="creatureImageStatus" class="text-[10px] font-cinzel text-gray-500">PNG com fundo transparente, figura inteira e centralizada. A mesa mostra o monstro por completo.</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeCreatureModal()" class="px-3 py-1.5 rounded-lg border border-vampire-ash text-xs font-cinzel text-gray-400">Cancelar</button>
+        <button type="button" onclick="createCreature()" class="px-3 py-1.5 rounded-lg bg-vampire-driedBlood border border-red-900 text-xs font-cinzel text-vampire-parchment">Colocar no andar</button>
       </div>
     </div>
   </div>
@@ -1167,6 +1272,13 @@
       mapLayers: [],
       activeMapLayerId: null,
       tokens: [],
+      creatures: [],
+      selectedCreatureId: null,
+      secrets: [],
+      selectedSecretId: null,
+      secretDraft: null,
+      walls: [],
+      selectedWallId: null,
       sheets: [],
       editingSheetId: null,
       pendingTokenSheetId: null,
@@ -1184,7 +1296,7 @@
       activeMasterTitle: 'Silêncio Sepulcral',
       chatMessages: [],
       unreadChat: 0,
-      fow: { enabled: false, maskDataUrl: null },
+      fow: { enabled: false, maskDataUrl: null, rev: 0 },
       fowBrushSize: 80,
       selectedGroupWhisper: new Set(),
       // Desenho Tático
@@ -1195,6 +1307,9 @@
     };
 
     let isFowBrushActive = false;
+    let isWallToolActive = false;
+    let fowPaintGen = 0;
+    let fogRevealChain = Promise.resolve();
 
     // Paleta de materiais para os tokens
     const TOKEN_COLOR_PALETTE = [
@@ -1892,6 +2007,7 @@
 
       if (!name || !room || !pass) return false;
 
+      migrateLegacySheetsOnce();
       localStorage.setItem('vtm_saved_name', name);
       localStorage.setItem('vtm_saved_room', room);
       localStorage.setItem('vtm_saved_role', state.role);
@@ -1910,6 +2026,8 @@
       document.getElementById('mainApp').classList.remove('hidden');
       document.getElementById('mainApp').classList.add('flex');
 
+      activateRoomSheets();
+      activateRoomScene();
       initWebRTCPeer();
       initRoomSync();
       updateHungerUI();
@@ -1918,6 +2036,7 @@
       renderSheetList();
       setupFowEvents(); 
       setupDrawingEvents();
+      bindWallLayer();
       if (window.lucide) window.lucide.createIcons();
 
       return false;
@@ -2047,6 +2166,7 @@
               }
             });
             broadcastSheets();
+            if (state.role === 'storyteller') broadcastRoomScene();
             
             sendPresenceHeartbeat();
           });
@@ -2172,6 +2292,7 @@
             });
 
             activeCalls.set(call.peer, call);
+            scheduleVideoCap(call);
           } catch (callErr) {}
         });
 
@@ -2233,8 +2354,34 @@
             activeCalls.delete(remotePeerId);
           });
           activeCalls.set(remotePeerId, call);
+          scheduleVideoCap(call);
         }
       } catch (err) {}
+    }
+
+    function capVideoSender(sender) {
+      if (!sender || !sender.getParameters) return;
+      try {
+        const params = sender.getParameters();
+        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+        params.encodings[0].maxBitrate = 280000;
+        params.encodings[0].maxFramerate = 15;
+        sender.setParameters(params).catch(() => {});
+      } catch (e) {}
+    }
+
+    function scheduleVideoCap(call) {
+      [400, 1500].forEach((delay) => {
+        setTimeout(() => {
+          try {
+            const pc = call && call.peerConnection;
+            if (!pc) return;
+            pc.getSenders().forEach((sender) => {
+              if (sender.track && sender.track.kind === 'video') capVideoSender(sender);
+            });
+          } catch (e) {}
+        }, delay);
+      });
     }
 
     function playRemoteAudioTrack(peerId, stream) {
@@ -2295,8 +2442,10 @@
               
               const videoSender = senders.find(s => s.track && s.track.kind === 'video') ||
                                   senders.find(s => s.kind === 'video');
-              if (videoSender && currentVideoTrack) {
-                videoSender.replaceTrack(currentVideoTrack);
+              if (videoSender && currentVideoTrack && videoSender.track !== currentVideoTrack) {
+                videoSender.replaceTrack(currentVideoTrack).then(() => capVideoSender(videoSender)).catch(() => {});
+              } else if (videoSender && currentVideoTrack) {
+                capVideoSender(videoSender);
               }
 
               const audioSender = senders.find(s => s.track && s.track.kind === 'audio') ||
@@ -2337,18 +2486,45 @@
       } else if (type === 'MAP_LAYER_REMOVE') {
         state.mapLayers = state.mapLayers.filter(l => l.id !== payload.id);
         if (state.activeMapLayerId === payload.id) state.activeMapLayerId = null;
+        dropCreaturesForLayer(payload && payload.id);
+        dropSecretsForLayer(payload && payload.id);
+        dropWallsForLayer(payload && payload.id);
         renderMapLayerBar();
       } else if (type === 'MAP_SHOW') {
         const layer = state.mapLayers.find(l => l.id === payload.id);
         state.activeMapLayerId = payload.id;
+        if (layer) adoptLayerFog(layer);
         if (layer && state.sharedImage !== layer.src) displaySharedImage(layer.src);
+        else renderFowState();
         renderMapLayerBar();
+        renderCreatures();
+        renderSecrets();
+        renderWalls();
       } else if (type === 'MAP_SYNC') {
         state.mapLayers = (payload && payload.layers) || [];
         state.activeMapLayerId = (payload && payload.activeId) || null;
         const active = state.mapLayers.find(l => l.id === state.activeMapLayerId);
-        if (active) displaySharedImage(active.src);
+        if (active) {
+          adoptLayerFog(active);
+          displaySharedImage(active.src);
+        } else if (!state.mapLayers.length) clearSharedImageLocal();
         renderMapLayerBar();
+        renderCreatures();
+        renderSecrets();
+        renderWalls();
+      } else if (type === 'WALL_SYNC') {
+        state.walls = squareWalls(payload);
+        if (state.selectedWallId && !state.walls.some(wall => wall.id === state.selectedWallId)) state.selectedWallId = null;
+        renderWalls();
+      } else if (type === 'SECRET_UPSERT') {
+        applyRemoteSecret(payload);
+      } else if (type === 'SECRET_REMOVE') {
+        applyRemoteSecretRemoval(payload && payload.id);
+      } else if (type === 'SECRET_SYNC') {
+        state.secrets = Array.isArray(payload) ? payload : [];
+        renderSecrets();
+      } else if (type === 'SECRET_REVEAL') {
+        applySecretReveal(payload);
       } else if (type === 'CLEAR_IMAGE') {
         clearSharedImageLocal();
       } else if (type === 'ADD_TOKEN') {
@@ -2357,11 +2533,14 @@
           renderAllTokens();
         }
       } else if (type === 'UPDATE_TOKEN') {
+        const prev = state.tokens.find(t => t.id === payload.id);
+        const moved = !!(prev && payload && payload.percentX != null && payload.percentY != null && (Math.abs((prev.percentX ?? 0) - payload.percentX) > 0.3 || Math.abs((prev.percentY ?? 0) - payload.percentY) > 0.3));
         const tIdx = state.tokens.findIndex(t => t.id === payload.id);
         if (tIdx !== -1) {
           state.tokens[tIdx] = payload;
           updateTokenDOM(payload);
         }
+        if (moved) revealFogAroundToken(payload);
       } else if (type === 'DELETE_TOKEN') {
         state.tokens = state.tokens.filter(t => t.id !== payload.id);
         const el = document.getElementById(payload.id);
@@ -2371,6 +2550,13 @@
       } else if (type === 'SYNC_ALL_TOKENS') {
         state.tokens = payload || [];
         renderAllTokens();
+      } else if (type === 'CREATURE_UPSERT') {
+        applyRemoteCreature(payload);
+      } else if (type === 'CREATURE_REMOVE') {
+        applyRemoteCreatureRemoval(payload && payload.id);
+      } else if (type === 'CREATURE_SYNC') {
+        state.creatures = Array.isArray(payload) ? payload : [];
+        renderCreatures();
       } else if (type === 'SYNC_AUDIO_TRACK') {
         applyTrackStateLocally(payload.trackKey, payload.title, payload.customSrc);
       } else if (type === 'SYNC_AUDIO_STOP') {
@@ -2405,7 +2591,10 @@
           }
         }
       } else if (type === 'FOW_SYNC') {
-        state.fow = payload;
+        const incomingRev = payload && payload.rev;
+        const currentRev = state.fow && state.fow.rev;
+        if (incomingRev && currentRev && incomingRev < currentRev) return;
+        state.fow = payload || { enabled: false, maskDataUrl: null, rev: 0 };
         rememberSceneOnActiveLayer();
         renderFowState();
       } else if (type === 'DRAWING_SYNC') {
@@ -2436,6 +2625,8 @@
             broadcastSheets();
 
             if (state.role === 'storyteller') {
+              rememberSceneOnActiveLayer();
+              broadcastRoomMessage({ type: 'FOW_SYNC', payload: state.fow });
               if (state.mapLayers.length) {
                 broadcastRoomMessage({ type: 'MAP_SYNC', payload: { layers: state.mapLayers, activeId: state.activeMapLayerId } });
               }
@@ -2451,7 +2642,11 @@
               if (state.tokens.length > 0) {
                 broadcastRoomMessage({ type: 'SYNC_ALL_TOKENS', payload: state.tokens });
               }
-              broadcastRoomMessage({ type: 'FOW_SYNC', payload: state.fow });
+              if (state.creatures.length > 0) {
+                broadcastRoomMessage({ type: 'CREATURE_SYNC', payload: state.creatures });
+              }
+              broadcastRoomMessage({ type: 'SECRET_SYNC', payload: state.secrets || [] });
+              broadcastRoomMessage({ type: 'WALL_SYNC', payload: state.walls || [] });
               if (state.drawingDataUrl) {
                 broadcastRoomMessage({ type: 'DRAWING_SYNC', payload: state.drawingDataUrl });
               }
@@ -2486,6 +2681,9 @@
     function syncTokenLayer() {
       const img = document.getElementById('sharedImageElement');
       const layer = document.getElementById('tokensLayer');
+      const creaturesLayer = document.getElementById('creaturesLayer');
+      const secretsLayer = document.getElementById('secretsLayer');
+      const wallsLayer = document.getElementById('wallsLayer');
       const wrapper = document.getElementById('mapWrapper');
       const fowCanvas = document.getElementById('fowCanvas');
       const drawingCanvas = document.getElementById('drawingCanvas');
@@ -2497,6 +2695,24 @@
         layer.style.height = '100%';
         layer.style.left = '0';
         layer.style.top = '0';
+        if (creaturesLayer) {
+          creaturesLayer.style.width = '100%';
+          creaturesLayer.style.height = '100%';
+          creaturesLayer.style.left = '0';
+          creaturesLayer.style.top = '0';
+        }
+        if (secretsLayer) {
+          secretsLayer.style.width = '100%';
+          secretsLayer.style.height = '100%';
+          secretsLayer.style.left = '0';
+          secretsLayer.style.top = '0';
+        }
+        if (wallsLayer) {
+          wallsLayer.style.width = '100%';
+          wallsLayer.style.height = '100%';
+          wallsLayer.style.left = '0';
+          wallsLayer.style.top = '0';
+        }
         if (fowCanvas) fowCanvas.classList.add('hidden');
         if (drawingCanvas) {
           drawingCanvas.style.width = '100%';
@@ -2521,6 +2737,24 @@
       layer.style.height = h;
       layer.style.left = left;
       layer.style.top = top;
+      if (creaturesLayer) {
+        creaturesLayer.style.width = w;
+        creaturesLayer.style.height = h;
+        creaturesLayer.style.left = left;
+        creaturesLayer.style.top = top;
+      }
+      if (secretsLayer) {
+        secretsLayer.style.width = w;
+        secretsLayer.style.height = h;
+        secretsLayer.style.left = left;
+        secretsLayer.style.top = top;
+      }
+      if (wallsLayer) {
+        wallsLayer.style.width = w;
+        wallsLayer.style.height = h;
+        wallsLayer.style.left = left;
+        wallsLayer.style.top = top;
+      }
 
       if (fowCanvas) {
         if (fowCanvas.width !== Math.round(rect.width) || fowCanvas.height !== Math.round(rect.height)) {
@@ -2557,12 +2791,25 @@
       }
     }
 
+    function adoptLayerFog(layer) {
+      if (!layer || !layer.fow) return;
+      const rev = layer.fow.rev || 0;
+      if (state.fow && state.fow.rev && rev && rev < state.fow.rev) return;
+      state.fow = {
+        enabled: !!layer.fow.enabled,
+        maskDataUrl: layer.fow.maskDataUrl || null,
+        rev: rev || (state.fow && state.fow.rev) || 0
+      };
+    }
+
     function displaySharedImage(src) {
       state.sharedImage = src;
       const img = document.getElementById('sharedImageElement');
       const placeholder = document.getElementById('emptyImagePlaceholder');
       const actions = document.getElementById('imageStageActions');
       if (img && placeholder) {
+        const holdForFog = state.role !== 'storyteller' && state.fow && state.fow.enabled;
+        img.style.visibility = holdForFog ? 'hidden' : 'visible';
         img.src = src;
         img.classList.remove('hidden');
         placeholder.classList.add('hidden');
@@ -2570,12 +2817,19 @@
           actions.classList.remove('hidden');
           actions.classList.add('flex');
         }
-        img.onload = () => {
+        let revealed = false;
+        const finish = () => {
+          if (revealed) return;
+          revealed = true;
           syncTokenLayer();
           renderAllTokens();
           renderFowState();
           renderDrawingState();
+          renderWalls();
+          img.style.visibility = 'visible';
         };
+        img.onload = finish;
+        if (img.complete && img.naturalWidth) finish();
       }
     }
 
@@ -2585,16 +2839,38 @@
       const placeholder = document.getElementById('emptyImagePlaceholder');
       const actions = document.getElementById('imageStageActions');
       const layer = document.getElementById('tokensLayer');
+      const creaturesLayer = document.getElementById('creaturesLayer');
+      const secretsLayer = document.getElementById('secretsLayer');
+      const wallsLayer = document.getElementById('wallsLayer');
       const fowCanvas = document.getElementById('fowCanvas');
       const drawingCanvas = document.getElementById('drawingCanvas');
       if (img && placeholder) {
         img.src = '';
+        img.style.visibility = 'visible';
         img.classList.add('hidden');
         if (layer) {
           layer.style.width = '100%';
           layer.style.height = '100%';
           layer.style.left = '0';
           layer.style.top = '0';
+        }
+        if (creaturesLayer) {
+          creaturesLayer.style.width = '100%';
+          creaturesLayer.style.height = '100%';
+          creaturesLayer.style.left = '0';
+          creaturesLayer.style.top = '0';
+        }
+        if (secretsLayer) {
+          secretsLayer.style.width = '100%';
+          secretsLayer.style.height = '100%';
+          secretsLayer.style.left = '0';
+          secretsLayer.style.top = '0';
+        }
+        if (wallsLayer) {
+          wallsLayer.style.width = '100%';
+          wallsLayer.style.height = '100%';
+          wallsLayer.style.left = '0';
+          wallsLayer.style.top = '0';
         }
         if (fowCanvas) fowCanvas.classList.add('hidden');
         if (drawingCanvas) {
@@ -2603,6 +2879,7 @@
         }
         placeholder.classList.remove('hidden');
         if (actions) actions.classList.add('hidden');
+        renderWalls();
       }
     }
 
@@ -2619,6 +2896,7 @@
           isFowBrushActive = false;
           updateBrushUI();
         }
+        if (isWallToolActive) setWallToolActive(false);
         btn.classList.add('bg-vampire-slate', 'border-vampire-gold/50', 'text-vampire-gold');
         text.innerText = 'Desenhando';
         if (controls) {
@@ -2642,6 +2920,7 @@
         }
       }
       if (window.lucide) window.lucide.createIcons();
+      syncSecretPointer();
     };
 
     window.setDrawColor = function(color, btnEl) {
@@ -2755,12 +3034,25 @@
     }
 
     // NÉVOA DE GUERRA
+    function bumpFogRev() {
+      state.fow.rev = (state.fow.rev || 0) + 1;
+      return state.fow.rev;
+    }
+
     window.toggleFog = function() {
       if (state.role !== 'storyteller') return;
       state.fow.enabled = !state.fow.enabled;
+      bumpFogRev();
       if (state.fow.enabled) {
-        state.fow.maskDataUrl = null; 
+        state.fow.maskDataUrl = null;
         document.getElementById('btnToggleBrush').classList.remove('hidden');
+        const canvas = document.getElementById('fowCanvas');
+        if (canvas && canvas.width && canvas.height) {
+          const ctx = canvas.getContext('2d');
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = '#050406';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
       } else {
         document.getElementById('btnToggleBrush').classList.add('hidden');
         isFowBrushActive = false;
@@ -2777,7 +3069,9 @@
       if (isFowBrushActive && state.isDrawingToolActive) {
         window.toggleDrawingTool();
       }
+      if (isFowBrushActive && isWallToolActive) setWallToolActive(false);
       updateBrushUI();
+      syncSecretPointer();
     };
 
     window.changeBrushSize = function(val) {
@@ -2829,6 +3123,7 @@
     function renderFowState() {
       const fowCanvas = document.getElementById('fowCanvas');
       if (!fowCanvas) return;
+      const gen = ++fowPaintGen;
       
       if (!state.fow.enabled || !state.sharedImage) {
         fowCanvas.classList.add('hidden');
@@ -2839,18 +3134,111 @@
       fowCanvas.style.opacity = state.role === 'storyteller' ? '0.7' : '1';
 
       const ctx = fowCanvas.getContext('2d');
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#050406';
-      ctx.fillRect(0, 0, fowCanvas.width, fowCanvas.height);
-      
       if (state.fow.maskDataUrl) {
         const img = new Image();
         img.onload = () => {
+          if (gen !== fowPaintGen) return;
           ctx.globalCompositeOperation = 'copy';
           ctx.drawImage(img, 0, 0, fowCanvas.width, fowCanvas.height);
+          applyCreatureFog();
         };
         img.src = state.fow.maskDataUrl;
+      } else {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#050406';
+        ctx.fillRect(0, 0, fowCanvas.width, fowCanvas.height);
       }
+      applyCreatureFog();
+    }
+
+    function tokenInsideClosedZone(percentX, percentY, zones) {
+      return zones.some(zone => percentX >= zone.x && percentX <= zone.x + zone.w && percentY >= zone.y && percentY <= zone.y + zone.h);
+    }
+
+    let fogEditGen = 0;
+
+    function paintFogCircle(canvas, percentX, percentY, tokenSize, zones) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const ctx = canvas.getContext('2d');
+      const radius = Math.min(Math.max(tokenSize * 2.6, Math.min(w, h) * 0.14), Math.min(w, h) * 0.3);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      zones.forEach(zone => {
+        ctx.rect((zone.x / 100) * w, (zone.y / 100) * h, (zone.w / 100) * w, (zone.h / 100) * h);
+      });
+      ctx.clip('evenodd');
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc((percentX / 100) * w, (percentY / 100) * h, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function revealFogAroundToken(token) {
+      if (!token || token.percentX == null || token.percentY == null) return;
+      if (!state.fow || !state.fow.enabled || !state.sharedImage) return;
+      const layerId = state.activeMapLayerId;
+      if (!layerId) return;
+      const zones = wallsOnActiveLayer().map(zone => ({ x: zone.x, y: zone.y, w: zone.w, h: zone.h }));
+      if (tokenInsideClosedZone(token.percentX, token.percentY, zones)) return;
+      const canvas = document.getElementById('fowCanvas');
+      if (!canvas || !canvas.width || !canvas.height) return;
+      paintFogCircle(canvas, token.percentX, token.percentY, token.size || 64, zones);
+      fowPaintGen += 1;
+      applyCreatureFog();
+      if (state.role !== 'storyteller') return;
+      const gen = ++fogEditGen;
+      const publishedRev = state.fow.rev || 0;
+      const snap = document.createElement('canvas');
+      snap.width = canvas.width;
+      snap.height = canvas.height;
+      snap.getContext('2d').drawImage(canvas, 0, 0);
+      fogRevealChain = fogRevealChain.then(() => new Promise(resolve => {
+        if (gen !== fogEditGen || publishedRev !== (state.fow.rev || 0) || state.activeMapLayerId !== layerId || !state.fow || !state.fow.enabled) {
+          resolve();
+          return;
+        }
+        compressFowMask(snap, (dataUrl) => {
+          if (gen !== fogEditGen || publishedRev !== (state.fow.rev || 0)) {
+            resolve();
+            return;
+          }
+          state.fow.maskDataUrl = dataUrl;
+          bumpFogRev();
+          rememberSceneOnActiveLayer();
+          broadcastRoomMessage({ type: 'FOW_SYNC', payload: state.fow });
+          resolve();
+        });
+      })).catch(() => {});
+    }
+
+    function fogCoversMapPoint(percentX, percentY) {
+      if (!state.fow || !state.fow.enabled || state.role === 'storyteller') return false;
+      const canvas = document.getElementById('fowCanvas');
+      if (!canvas || canvas.classList.contains('hidden') || !canvas.width || !canvas.height) return false;
+      const x = Math.max(0, Math.min(canvas.width - 1, Math.floor((percentX / 100) * canvas.width)));
+      const y = Math.max(0, Math.min(canvas.height - 1, Math.floor((percentY / 100) * canvas.height)));
+      try {
+        const pixel = canvas.getContext('2d').getImageData(x, y, 1, 1).data;
+        return pixel[3] > 40;
+      } catch (e) {
+        return true;
+      }
+    }
+
+    function applyCreatureFog() {
+      const layer = document.getElementById('creaturesLayer');
+      if (layer) layer.style.zIndex = state.role === 'storyteller' ? '21' : '5';
+      if (state.role === 'storyteller') return;
+      creaturesOnActiveLayer().forEach(creature => {
+        const el = document.getElementById(creature.id);
+        if (!el) return;
+        const hidden = fogCoversMapPoint(creature.percentX || 50, creature.percentY || 50);
+        el.style.visibility = hidden ? 'hidden' : 'visible';
+        el.style.pointerEvents = hidden ? 'none' : 'auto';
+      });
     }
 
     function compressFowMask(sourceCanvas, callback) {
@@ -2912,6 +3300,7 @@
         
         compressFowMask(canvas, (dataUrl) => {
           state.fow.maskDataUrl = dataUrl;
+          bumpFogRev();
           rememberSceneOnActiveLayer();
           broadcastRoomMessage({ type: 'FOW_SYNC', payload: state.fow });
         });
@@ -2950,14 +3339,699 @@
       window.addEventListener('touchend', endDraw);
     }
 
+    let sceneSaveTimer = null;
+    let sceneSaving = false;
+
+    function sceneStorageKey(room) {
+      return 'vtm_room_scene_v1::' + String(room || '').trim().toUpperCase();
+    }
+
+    function noteSceneSave(message, isError) {
+      const el = document.getElementById('sceneSaveStatus');
+      if (!el) return;
+      if (!message) {
+        el.textContent = '';
+        el.classList.add('hidden');
+        return;
+      }
+      el.textContent = message;
+      el.classList.remove('hidden');
+      el.classList.toggle('text-red-300', !!isError);
+      el.classList.toggle('text-vampire-goldMuted', !isError);
+    }
+
     function rememberSceneOnActiveLayer() {
       const layer = state.mapLayers.find(l => l.id === state.activeMapLayerId);
       if (!layer) return;
       layer.drawingDataUrl = state.drawingDataUrl || null;
       layer.fow = {
         enabled: !!(state.fow && state.fow.enabled),
-        maskDataUrl: (state.fow && state.fow.maskDataUrl) || null
+        maskDataUrl: (state.fow && state.fow.maskDataUrl) || null,
+        rev: (state.fow && state.fow.rev) || 0
       };
+      if (!sceneSaving) scheduleSceneSave();
+    }
+
+    function scheduleSceneSave() {
+      if (state.role !== 'storyteller' || !currentRoomName()) return;
+      clearTimeout(sceneSaveTimer);
+      sceneSaveTimer = setTimeout(saveRoomScene, 500);
+    }
+
+    function saveRoomScene() {
+      if (state.role !== 'storyteller') return;
+      const room = currentRoomName();
+      if (!room) return;
+      clearTimeout(sceneSaveTimer);
+      sceneSaving = true;
+      rememberSceneOnActiveLayer();
+      sceneSaving = false;
+      const snapshot = {
+        layers: state.mapLayers,
+        activeId: state.activeMapLayerId,
+        creatures: state.creatures,
+        secrets: state.secrets,
+        walls: state.walls
+      };
+      try {
+        localStorage.setItem(sceneStorageKey(room), JSON.stringify(snapshot));
+        if (document.getElementById('sceneSaveStatus') && document.getElementById('sceneSaveStatus').classList.contains('text-red-300')) {
+          noteSceneSave('');
+        }
+      } catch (e) {
+        noteSceneSave('O navegador não guardou o cenário. As imagens desta sala estão pesadas demais.', true);
+      }
+    }
+
+    function activateRoomScene() {
+      if (state.role !== 'storyteller') return;
+      const room = currentRoomName();
+      if (!room) return;
+      let saved = null;
+      try {
+        const raw = localStorage.getItem(sceneStorageKey(room));
+        saved = raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        saved = null;
+      }
+      if (!saved || !Array.isArray(saved.layers)) return;
+      state.mapLayers = saved.layers;
+      state.creatures = Array.isArray(saved.creatures) ? saved.creatures : [];
+      state.secrets = Array.isArray(saved.secrets) ? saved.secrets : [];
+      state.walls = squareWalls(saved.walls);
+      state.sceneLoadedFromRoom = true;
+      if (!state.mapLayers.length) return;
+      const active = state.mapLayers.find(l => l.id === saved.activeId) || state.mapLayers[0];
+      showMapLayer(active.id, false);
+      noteSceneSave('Cenário desta sala restaurado.');
+    }
+
+    function broadcastRoomScene() {
+      if (state.role !== 'storyteller') return;
+      rememberSceneOnActiveLayer();
+      if (!state.mapLayers.length) {
+        if (!state.sceneLoadedFromRoom) return;
+        broadcastRoomMessage({ type: 'MAP_SYNC', payload: { layers: [], activeId: null } });
+        broadcastRoomMessage({ type: 'CREATURE_SYNC', payload: [] });
+        broadcastRoomMessage({ type: 'SECRET_SYNC', payload: [] });
+        broadcastRoomMessage({ type: 'WALL_SYNC', payload: [] });
+        broadcastRoomMessage({ type: 'CLEAR_IMAGE' });
+        return;
+      }
+      broadcastRoomMessage({ type: 'FOW_SYNC', payload: state.fow || { enabled: false, maskDataUrl: null } });
+      broadcastRoomMessage({ type: 'MAP_SYNC', payload: { layers: state.mapLayers, activeId: state.activeMapLayerId } });
+      const active = state.mapLayers.find(l => l.id === state.activeMapLayerId);
+      if (active) broadcastRoomMessage({ type: 'SHARE_IMAGE', payload: active.src });
+      if (state.drawingDataUrl) broadcastRoomMessage({ type: 'DRAWING_SYNC', payload: state.drawingDataUrl });
+      else broadcastRoomMessage({ type: 'DRAWING_CLEAR' });
+      broadcastRoomMessage({ type: 'CREATURE_SYNC', payload: state.creatures });
+      broadcastRoomMessage({ type: 'SECRET_SYNC', payload: state.secrets });
+      broadcastRoomMessage({ type: 'WALL_SYNC', payload: state.walls || [] });
+    }
+
+    let pendingSecretImage = null;
+
+    function syncSecretPointer() {
+      const layer = document.getElementById('secretsLayer');
+      if (!layer) return;
+      const blocked = state.isDrawingToolActive || isFowBrushActive || isWallToolActive || !state.sharedImage;
+      layer.classList.toggle('pointer-events-none', blocked);
+      layer.classList.toggle('pointer-events-auto', !blocked);
+      layer.classList.toggle('cursor-crosshair', !blocked && !!state.secretDraft);
+      const hint = document.getElementById('secretPlaceHint');
+      if (hint) {
+        const show = state.role === 'storyteller' && !!state.secretDraft;
+        hint.classList.toggle('hidden', !show);
+      }
+    }
+
+    function eventToMapPercent(e) {
+      const layer = document.getElementById('secretsLayer');
+      if (!layer) return null;
+      const rect = layer.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      if (x < 0 || y < 0 || x > 100 || y > 100) return null;
+      return { x: x, y: y };
+    }
+
+    function normalizeSecretRect(a, b) {
+      let x = Math.min(a.x, b.x);
+      let y = Math.min(a.y, b.y);
+      let w = Math.max(4, Math.abs(a.x - b.x));
+      let h = Math.max(4, Math.abs(a.y - b.y));
+      if (x + w > 100) x = Math.max(0, 100 - w);
+      if (y + h > 100) y = Math.max(0, 100 - h);
+      w = Math.min(w, 100 - x);
+      h = Math.min(h, 100 - y);
+      return { x: x, y: y, w: w, h: h };
+    }
+
+    function secretsOnActiveLayer() {
+      if (!state.activeMapLayerId) return [];
+      return state.secrets.filter(secret => secret.layerId === state.activeMapLayerId);
+    }
+
+    function secretAtPoint(pct) {
+      const hits = secretsOnActiveLayer().filter(secret => pct.x >= secret.x && pct.x <= secret.x + secret.w && pct.y >= secret.y && pct.y <= secret.y + secret.h);
+      hits.sort((a, b) => (a.w * a.h) - (b.w * b.h));
+      return hits[0] || null;
+    }
+
+    function dropSecretsForLayer(id) {
+      if (!id) return;
+      const before = state.secrets.length;
+      state.secrets = state.secrets.filter(secret => secret.layerId !== id);
+      if (state.selectedSecretId && !state.secrets.some(secret => secret.id === state.selectedSecretId)) {
+        state.selectedSecretId = null;
+      }
+      if (before !== state.secrets.length) renderSecrets();
+    }
+
+    function updateSecretControls() {
+      const bar = document.getElementById('secretControls');
+      const label = document.getElementById('selectedSecretLabel');
+      const secret = state.secrets.find(item => item.id === state.selectedSecretId);
+      if (!bar) return;
+      if (!secret || state.role !== 'storyteller') {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+        return;
+      }
+      bar.classList.remove('hidden');
+      bar.classList.add('flex');
+      if (label) label.textContent = (secret.message || 'Segredo').slice(0, 22);
+    }
+
+    function publishSecret(secret) {
+      broadcastRoomMessage({ type: 'SECRET_UPSERT', payload: secret });
+      scheduleSceneSave();
+    }
+
+    function applyRemoteSecret(raw) {
+      if (!raw || !raw.id) return;
+      const idx = state.secrets.findIndex(secret => secret.id === raw.id);
+      if (idx === -1) state.secrets.push(raw);
+      else state.secrets[idx] = raw;
+      renderSecrets();
+    }
+
+    function applyRemoteSecretRemoval(id) {
+      if (!id) return;
+      state.secrets = state.secrets.filter(secret => secret.id !== id);
+      if (state.selectedSecretId === id) state.selectedSecretId = null;
+      renderSecrets();
+    }
+
+    function showSecretReveal(secret) {
+      const modal = document.getElementById('secretReveal');
+      const text = document.getElementById('secretRevealText');
+      const img = document.getElementById('secretRevealImg');
+      if (!modal || !text || !img) return;
+      text.textContent = (secret && secret.message) || 'Algo estava escondido aqui.';
+      if (secret && secret.image) {
+        img.src = secret.image;
+        img.classList.remove('hidden');
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    window.closeSecretReveal = function() {
+      const modal = document.getElementById('secretReveal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    function revealSecret(secret) {
+      if (!secret) return;
+      secret.found = true;
+      showSecretReveal(secret);
+      broadcastRoomMessage({
+        type: 'SECRET_REVEAL',
+        payload: { id: secret.id, message: secret.message, image: secret.image || null }
+      });
+      if (state.role === 'storyteller') {
+        scheduleSceneSave();
+        renderSecrets();
+      }
+    }
+
+    function applySecretReveal(payload) {
+      if (!payload || !payload.id) return;
+      const secret = state.secrets.find(item => item.id === payload.id);
+      if (secret) {
+        secret.found = true;
+        showSecretReveal(secret);
+      } else {
+        showSecretReveal(payload);
+      }
+      if (state.role === 'storyteller') {
+        scheduleSceneSave();
+        renderSecrets();
+      }
+    }
+
+    function showSecretPreview(rect) {
+      const preview = document.getElementById('secretPreview');
+      if (!preview || !rect) return;
+      preview.classList.remove('hidden');
+      preview.style.left = rect.x + '%';
+      preview.style.top = rect.y + '%';
+      preview.style.width = rect.w + '%';
+      preview.style.height = rect.h + '%';
+    }
+
+    function hideSecretPreview() {
+      const preview = document.getElementById('secretPreview');
+      if (preview) preview.classList.add('hidden');
+    }
+
+    function finishSecretPlacement(rect) {
+      const draft = state.secretDraft;
+      if (!draft || !state.activeMapLayerId) return;
+      const secret = {
+        id: 'sec_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        layerId: state.activeMapLayerId,
+        x: rect.x,
+        y: rect.y,
+        w: rect.w,
+        h: rect.h,
+        message: draft.message,
+        image: draft.image || null,
+        found: false
+      };
+      state.secretDraft = null;
+      state.secrets.push(secret);
+      state.selectedSecretId = secret.id;
+      hideSecretPreview();
+      publishSecret(secret);
+      renderSecrets();
+    }
+
+    function bindSecretZone(el) {
+      const id = el.dataset.id;
+      let dragging = false;
+      let moved = false;
+      let origin = null;
+      let start = null;
+      el.addEventListener('pointerdown', (e) => {
+        if (state.role !== 'storyteller') return;
+        e.stopPropagation();
+        const secret = state.secrets.find(item => item.id === id);
+        if (!secret) return;
+        dragging = true;
+        moved = false;
+        origin = { x: secret.x, y: secret.y };
+        start = eventToMapPercent(e);
+        state.selectedSecretId = id;
+        updateSecretControls();
+        el.setPointerCapture?.(e.pointerId);
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!dragging || !start || !origin) return;
+        const pct = eventToMapPercent(e);
+        const secret = state.secrets.find(item => item.id === id);
+        if (!pct || !secret) return;
+        const dx = pct.x - start.x;
+        const dy = pct.y - start.y;
+        if (Math.abs(dx) + Math.abs(dy) > 1.2) moved = true;
+        secret.x = Math.max(0, Math.min(100 - secret.w, origin.x + dx));
+        secret.y = Math.max(0, Math.min(100 - secret.h, origin.y + dy));
+        el.style.left = secret.x + '%';
+        el.style.top = secret.y + '%';
+      });
+      el.addEventListener('pointerup', () => {
+        if (!dragging) return;
+        dragging = false;
+        const secret = state.secrets.find(item => item.id === id);
+        if (secret && moved) publishSecret(secret);
+      });
+    }
+
+    function renderSecrets() {
+      const layer = document.getElementById('secretsLayer');
+      if (!layer) return;
+      bindSecretLayer(layer);
+      let zones = layer.querySelector('.secret-zones');
+      if (!zones) {
+        zones = document.createElement('div');
+        zones.className = 'secret-zones absolute inset-0 pointer-events-none';
+        layer.appendChild(zones);
+        const preview = document.createElement('div');
+        preview.id = 'secretPreview';
+        preview.className = 'hidden absolute border border-dashed border-vampire-gold bg-vampire-gold/15 pointer-events-none';
+        layer.appendChild(preview);
+      }
+      syncSecretPointer();
+      if (state.role !== 'storyteller') {
+        zones.innerHTML = '';
+        updateSecretControls();
+        return;
+      }
+      zones.innerHTML = secretsOnActiveLayer().map(secret => {
+        const found = secret.found ? 'border-emerald-400/80 bg-emerald-400/10' : 'border-vampire-gold/80 bg-vampire-gold/10';
+        const selected = secret.id === state.selectedSecretId ? ' ring-1 ring-white/70' : '';
+        return `<div class="secret-zone absolute border border-dashed ${found}${selected} cursor-move pointer-events-auto" data-id="${escapeHtml(secret.id)}" style="left:${secret.x}%;top:${secret.y}%;width:${secret.w}%;height:${secret.h}%"><span class="block px-0.5 text-[8px] font-cinzel text-vampire-gold truncate pointer-events-none">${escapeHtml((secret.message || 'Segredo').slice(0, 28))}</span></div>`;
+      }).join('');
+      zones.querySelectorAll('.secret-zone').forEach(bindSecretZone);
+      updateSecretControls();
+    }
+
+    function bindSecretLayer(layer) {
+      if (layer.dataset.bound === '1') return;
+      layer.dataset.bound = '1';
+      let drag = null;
+      layer.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.secret-zone')) return;
+        if (state.isDrawingToolActive || isFowBrushActive || !state.sharedImage) return;
+        const pct = eventToMapPercent(e);
+        if (!pct) return;
+        drag = { start: pct, pointerId: e.pointerId };
+        if (state.secretDraft) layer.setPointerCapture?.(e.pointerId);
+      });
+      layer.addEventListener('pointermove', (e) => {
+        if (!drag || !state.secretDraft || drag.pointerId !== e.pointerId) return;
+        const pct = eventToMapPercent(e);
+        if (!pct) return;
+        showSecretPreview(normalizeSecretRect(drag.start, pct));
+      });
+      layer.addEventListener('pointerup', (e) => {
+        if (!drag || drag.pointerId !== e.pointerId) return;
+        const start = drag.start;
+        drag = null;
+        const pct = eventToMapPercent(e) || start;
+        const moved = Math.abs(pct.x - start.x) + Math.abs(pct.y - start.y);
+        if (state.secretDraft) {
+          finishSecretPlacement(normalizeSecretRect(start, moved < 1 ? { x: start.x + 8, y: start.y + 8 } : pct));
+          return;
+        }
+        if (moved > 3) return;
+        const hit = secretAtPoint(start);
+        if (hit) revealSecret(hit);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !state.secretDraft) return;
+        state.secretDraft = null;
+        pendingSecretImage = null;
+        hideSecretPreview();
+        syncSecretPointer();
+      });
+    }
+
+    window.openSecretModal = function() {
+      if (state.role !== 'storyteller') return;
+      if (!state.activeMapLayerId) {
+        alert('Abra um cenário antes de esconder um item.');
+        return;
+      }
+      pendingSecretImage = null;
+      const message = document.getElementById('secretMessageInput');
+      const status = document.getElementById('secretImageStatus');
+      if (message) message.value = '';
+      if (status) status.textContent = 'Opcional. PNG transparente aparece sem fundo. Depois é só arrastar a área no mapa.';
+      const modal = document.getElementById('secretModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeSecretModal = function() {
+      const modal = document.getElementById('secretModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.handleSecretFile = function(e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        compressImageForNetwork(reader.result, 512, 0.85, (small) => {
+          pendingSecretImage = small;
+          const status = document.getElementById('secretImageStatus');
+          if (status) status.textContent = 'Imagem pronta.';
+        }, true);
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.beginSecretPlacement = function() {
+      if (state.role !== 'storyteller' || !state.activeMapLayerId) return;
+      const message = (document.getElementById('secretMessageInput').value || '').trim();
+      if (!message) {
+        alert('Escreva a mensagem que aparece quando o item for encontrado.');
+        return;
+      }
+      state.secretDraft = { message: message.slice(0, 400), image: pendingSecretImage || null };
+      closeSecretModal();
+      syncSecretPointer();
+    };
+
+    window.previewSelectedSecret = function() {
+      const secret = state.secrets.find(item => item.id === state.selectedSecretId);
+      if (!secret || state.role !== 'storyteller') return;
+      showSecretReveal(secret);
+    };
+
+    window.editSelectedSecret = function() {
+      const secret = state.secrets.find(item => item.id === state.selectedSecretId);
+      if (!secret || state.role !== 'storyteller') return;
+      const message = prompt('Mensagem ao descobrir:', secret.message || '');
+      if (message == null) return;
+      const trimmed = message.trim();
+      if (!trimmed) return;
+      secret.message = trimmed.slice(0, 400);
+      publishSecret(secret);
+      renderSecrets();
+    };
+
+    window.rehideSelectedSecret = function() {
+      const secret = state.secrets.find(item => item.id === state.selectedSecretId);
+      if (!secret || state.role !== 'storyteller') return;
+      secret.found = false;
+      publishSecret(secret);
+      renderSecrets();
+    };
+
+    window.deleteSelectedSecret = function() {
+      const secret = state.secrets.find(item => item.id === state.selectedSecretId);
+      if (!secret || state.role !== 'storyteller') return;
+      if (!confirm('Apagar esta área secreta?')) return;
+      state.secrets = state.secrets.filter(item => item.id !== secret.id);
+      state.selectedSecretId = null;
+      broadcastRoomMessage({ type: 'SECRET_REMOVE', payload: { id: secret.id } });
+      scheduleSceneSave();
+      renderSecrets();
+    };
+
+    function squareWalls(list) {
+      return (Array.isArray(list) ? list : []).filter(wall => wall && wall.w > 0 && wall.h > 0);
+    }
+
+    function wallsOnActiveLayer() {
+      const all = squareWalls(state.walls);
+      if (!state.activeMapLayerId) return state.mapLayers.length <= 1 ? all : [];
+      const mine = all.filter(wall => wall.layerId === state.activeMapLayerId);
+      if (mine.length || state.mapLayers.length > 1) return mine;
+      return all;
+    }
+
+    function dropWallsForLayer(id) {
+      if (!id) return;
+      const before = state.walls.length;
+      state.walls = state.walls.filter(wall => wall.layerId !== id);
+      if (state.selectedWallId && !state.walls.some(wall => wall.id === state.selectedWallId)) state.selectedWallId = null;
+      if (before !== state.walls.length) {
+        renderWalls();
+        if (state.role === 'storyteller') publishWalls();
+      }
+    }
+
+    function publishWalls() {
+      scheduleSceneSave();
+      broadcastRoomMessage({ type: 'WALL_SYNC', payload: state.walls });
+    }
+
+    function setWallToolActive(on) {
+      isWallToolActive = !!on;
+      updateWallToolUI();
+      if (typeof syncSecretPointer === 'function') syncSecretPointer();
+    }
+
+    function updateWallToolUI() {
+      const btn = document.getElementById('btnToggleWall');
+      const hint = document.getElementById('wallPlaceHint');
+      const layer = document.getElementById('wallsLayer');
+      const bar = document.getElementById('wallControls');
+      if (btn) {
+        btn.classList.toggle('border-amber-300', isWallToolActive);
+        btn.classList.toggle('text-amber-200', isWallToolActive);
+        btn.classList.toggle('text-gray-400', !isWallToolActive);
+        btn.classList.toggle('border-vampire-ash', !isWallToolActive);
+      }
+      if (hint) hint.classList.toggle('hidden', !isWallToolActive);
+      if (layer) {
+        const draw = isWallToolActive && state.role === 'storyteller';
+        layer.classList.toggle('pointer-events-auto', draw);
+        layer.classList.toggle('pointer-events-none', !draw);
+        layer.classList.toggle('cursor-crosshair', draw);
+      }
+      if (bar) {
+        const show = state.role === 'storyteller' && !!state.selectedWallId;
+        bar.classList.toggle('hidden', !show);
+        bar.classList.toggle('flex', show);
+      }
+    }
+
+    window.toggleWallTool = function() {
+      if (state.role !== 'storyteller') return;
+      if (!isWallToolActive && !state.sharedImage) {
+        alert('Abra um cenário antes de marcar a área fechada.');
+        return;
+      }
+      if (!isWallToolActive) {
+        if (isFowBrushActive) {
+          isFowBrushActive = false;
+          updateBrushUI();
+        }
+        if (state.isDrawingToolActive) window.toggleDrawingTool();
+      }
+      setWallToolActive(!isWallToolActive);
+    };
+
+    window.deleteSelectedWall = function() {
+      if (state.role !== 'storyteller' || !state.selectedWallId) return;
+      state.walls = state.walls.filter(wall => wall.id !== state.selectedWallId);
+      state.selectedWallId = null;
+      renderWalls();
+      publishWalls();
+    };
+
+    function pointOnWallLayer(e) {
+      const layer = document.getElementById('wallsLayer');
+      if (!layer) return null;
+      const rect = layer.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      if (x < -2 || y < -2 || x > 102 || y > 102) return null;
+      return {
+        x: Math.max(0, Math.min(100, x)),
+        y: Math.max(0, Math.min(100, y))
+      };
+    }
+
+    function normalizeWallRect(a, b) {
+      return {
+        x: Math.min(a.x, b.x),
+        y: Math.min(a.y, b.y),
+        w: Math.abs(a.x - b.x),
+        h: Math.abs(a.y - b.y)
+      };
+    }
+
+    function wallHitId(pct) {
+      if (!pct) return null;
+      const hits = wallsOnActiveLayer().filter(wall => pct.x >= wall.x && pct.x <= wall.x + wall.w && pct.y >= wall.y && pct.y <= wall.y + wall.h);
+      hits.sort((a, b) => (a.w * a.h) - (b.w * b.h));
+      return hits[0] ? hits[0].id : null;
+    }
+
+    function renderWalls() {
+      const layer = document.getElementById('wallsLayer');
+      if (!layer) return;
+      bindWallLayer();
+      if (state.role !== 'storyteller' || !state.sharedImage) {
+        layer.innerHTML = '';
+        updateWallToolUI();
+        return;
+      }
+      const boxes = wallsOnActiveLayer().map(wall => {
+        const selected = wall.id === state.selectedWallId;
+        const stroke = selected ? '#f8fafc' : '#e8c56b';
+        const fill = selected ? 'rgba(248,250,252,0.16)' : 'rgba(232,197,107,0.12)';
+        return `<rect x="${wall.x}" y="${wall.y}" width="${wall.w}" height="${wall.h}" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"></rect>`;
+      }).join('');
+      layer.innerHTML = `<svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">${boxes}<rect id="wallPreview" x="0" y="0" width="0" height="0" fill="rgba(245,230,184,0.16)" stroke="#f5e6b8" stroke-width="2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" visibility="hidden"></rect></svg>`;
+      updateWallToolUI();
+    }
+
+    function showWallPreview(box) {
+      const rect = document.getElementById('wallPreview');
+      if (!rect || !box) return;
+      rect.setAttribute('x', box.x);
+      rect.setAttribute('y', box.y);
+      rect.setAttribute('width', box.w);
+      rect.setAttribute('height', box.h);
+      rect.setAttribute('visibility', 'visible');
+    }
+
+    function bindWallLayer() {
+      const layer = document.getElementById('wallsLayer');
+      if (!layer || layer.dataset.bound === '1') return;
+      layer.dataset.bound = '1';
+      let drag = null;
+      layer.addEventListener('pointerdown', (e) => {
+        if (!isWallToolActive || state.role !== 'storyteller' || !state.activeMapLayerId) return;
+        const pct = pointOnWallLayer(e);
+        if (!pct) return;
+        drag = { start: pct, pointerId: e.pointerId };
+        layer.setPointerCapture?.(e.pointerId);
+        e.preventDefault();
+      });
+      layer.addEventListener('pointermove', (e) => {
+        if (!drag || drag.pointerId !== e.pointerId) return;
+        const pct = pointOnWallLayer(e);
+        if (!pct) return;
+        showWallPreview(normalizeWallRect(drag.start, pct));
+      });
+      layer.addEventListener('pointerup', (e) => {
+        if (!drag || drag.pointerId !== e.pointerId) return;
+        const start = drag.start;
+        drag = null;
+        const pct = pointOnWallLayer(e) || start;
+        const box = normalizeWallRect(start, pct);
+        const layerEl = document.getElementById('wallsLayer');
+        const bounds = layerEl ? layerEl.getBoundingClientRect() : { width: 1, height: 1 };
+        const pw = (box.w / 100) * bounds.width;
+        const ph = (box.h / 100) * bounds.height;
+        if (pw < 16 || ph < 16) {
+          state.selectedWallId = wallHitId(start);
+          renderWalls();
+          return;
+        }
+        const wall = {
+          id: 'wall_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+          layerId: state.activeMapLayerId,
+          x: box.x,
+          y: box.y,
+          w: box.w,
+          h: box.h
+        };
+        state.walls.push(wall);
+        state.selectedWallId = wall.id;
+        renderWalls();
+        publishWalls();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isWallToolActive) {
+          setWallToolActive(false);
+          return;
+        }
+        if ((e.key !== 'Backspace' && e.key !== 'Delete') || !state.selectedWallId || state.role !== 'storyteller') return;
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || (document.activeElement && document.activeElement.isContentEditable)) return;
+        e.preventDefault();
+        window.deleteSelectedWall();
+      });
     }
 
     function renderMapLayerBar() {
@@ -3000,19 +4074,22 @@
       state.activeMapLayerId = layer.id;
       state.drawingDataUrl = layer.drawingDataUrl || null;
       state.fow = layer.fow
-        ? { enabled: !!layer.fow.enabled, maskDataUrl: layer.fow.maskDataUrl || null }
-        : { enabled: false, maskDataUrl: null };
+        ? { enabled: !!layer.fow.enabled, maskDataUrl: layer.fow.maskDataUrl || null, rev: layer.fow.rev || 0 }
+        : { enabled: false, maskDataUrl: null, rev: 0 };
       displaySharedImage(layer.src);
       renderDrawingState();
       renderFowState();
       syncFogControls();
       renderMapLayerBar();
+      renderCreatures();
+      renderSecrets();
+      renderWalls();
       if (!broadcast) return;
+      broadcastRoomMessage({ type: 'FOW_SYNC', payload: state.fow });
       broadcastRoomMessage({ type: 'MAP_SHOW', payload: { id: layer.id } });
       broadcastRoomMessage({ type: 'SHARE_IMAGE', payload: layer.src });
       if (state.drawingDataUrl) broadcastRoomMessage({ type: 'DRAWING_SYNC', payload: state.drawingDataUrl });
       else broadcastRoomMessage({ type: 'DRAWING_CLEAR' });
-      broadcastRoomMessage({ type: 'FOW_SYNC', payload: state.fow });
     };
 
     function addMapLayer(src, name) {
@@ -3026,6 +4103,7 @@
       };
       state.mapLayers.push(layer);
       broadcastRoomMessage({ type: 'MAP_LAYER_ADD', payload: layer });
+      scheduleSceneSave();
       if (!state.sharedImage || state.mapLayers.length === 1) showMapLayer(layer.id, true);
       else renderMapLayerBar();
     }
@@ -3035,7 +4113,12 @@
       if (idx === -1) return;
       const wasActive = state.activeMapLayerId === id;
       state.mapLayers.splice(idx, 1);
+      dropCreaturesForLayer(id);
+      dropSecretsForLayer(id);
+      dropWallsForLayer(id);
       broadcastRoomMessage({ type: 'MAP_LAYER_REMOVE', payload: { id: id } });
+      state.sceneLoadedFromRoom = true;
+      scheduleSceneSave();
       if (!wasActive) {
         renderMapLayerBar();
         return;
@@ -3068,6 +4151,7 @@
       layer.name = name.trim().slice(0, 28);
       renderMapLayerBar();
       broadcastRoomMessage({ type: 'MAP_SYNC', payload: { layers: state.mapLayers, activeId: state.activeMapLayerId } });
+      scheduleSceneSave();
     };
 
     window.promptImageUrl = function() {
@@ -3173,6 +4257,10 @@
 
     window.selectToken = function(tokenId) {
       state.selectedTokenId = tokenId;
+      if (tokenId) {
+        state.selectedCreatureId = null;
+        updateCreatureControls();
+      }
       const topControls = document.getElementById('topTokenControls');
       const label = document.getElementById('selectedTokenLabel');
       const colorPicker = document.getElementById('selectedTokenColorPicker');
@@ -3337,6 +4425,74 @@
       updateTokensCounter();
     }
 
+    function powersFromSheet(sheet) {
+      const out = [];
+      (sheet.disciplines || []).forEach(d => {
+        const discName = (d.name || '').trim();
+        const desc = (d.desc || '').trim();
+        if (!discName && !desc) return;
+        const lines = desc.split(/\n+/).map(line => line.trim()).filter(Boolean);
+        if (!lines.length) {
+          out.push({ name: discName + (d.dots ? ' ' + d.dots : ''), note: '' });
+          return;
+        }
+        lines.forEach(line => {
+          const split = line.match(/^([^:]{1,48}):\s*(.+)$/);
+          if (split) out.push({ name: split[1].trim(), note: split[2].trim() });
+          else out.push({ name: line, note: line.length > 42 ? line : '' });
+        });
+      });
+      return out;
+    }
+
+    function tokenPowersHtml(token) {
+      const sheet = findSheetForToken(token);
+      if (!sheet || !canViewSheet(sheet)) return '';
+      const powers = powersFromSheet(sheet);
+      if (!powers.length) return '';
+      const shown = powers.slice(0, 4);
+      const extra = powers.length - shown.length;
+      const rows = shown.map(power => {
+        const help = power.note
+          ? `<button type="button" data-power-note="${escapeHtml(power.note)}" class="text-vampire-gold hover:text-white leading-none" title="Como funciona">?</button>`
+          : '';
+        return `<div class="flex items-center gap-1 max-w-[9rem]"><span class="truncate">${escapeHtml(power.name)}</span>${help}</div>`;
+      }).join('');
+      const more = extra > 0 ? `<div class="text-gray-500">+${extra}</div>` : '';
+      return `<div class="token-powers absolute left-1/2 top-full mt-5 -translate-x-1/2 text-[8px] leading-tight font-cinzel text-vampire-parchment bg-black/85 border border-vampire-gold/30 rounded px-1 py-0.5 pointer-events-auto z-30">${rows}${more}</div>`;
+    }
+
+    function showPowerNote(anchor, note) {
+      const pop = document.getElementById('powerNotePop');
+      if (!pop || !note) return;
+      pop.textContent = note;
+      pop.classList.remove('hidden');
+      const rect = anchor.getBoundingClientRect();
+      const width = 220;
+      let left = rect.left;
+      if (left + width > window.innerWidth - 8) left = window.innerWidth - width - 8;
+      if (left < 8) left = 8;
+      pop.style.left = left + 'px';
+      pop.style.top = (rect.bottom + 6) + 'px';
+    }
+
+    function hidePowerNote() {
+      const pop = document.getElementById('powerNotePop');
+      if (pop) pop.classList.add('hidden');
+    }
+
+    function bindTokenPowers(el) {
+      const powersEl = el.querySelector('.token-powers');
+      if (!powersEl) return;
+      powersEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+      powersEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-power-note]');
+        if (!btn) return;
+        e.stopPropagation();
+        showPowerNote(btn, btn.getAttribute('data-power-note'));
+      });
+    }
+
     function renderAllTokens() {
       const layer = document.getElementById('tokensLayer');
       if (!layer) return;
@@ -3348,6 +4504,7 @@
         window.selectToken(state.selectedTokenId);
       }
       updateTokensCounter();
+      renderCreatures();
     }
 
     function createTokenElement(token) {
@@ -3374,6 +4531,7 @@
           <img src="${token.image}" class="w-full h-full object-cover rounded-full pointer-events-none">
           <div class="token-mark absolute inset-0 flex items-center justify-center text-red-600 font-gothic text-3xl font-black drop-shadow-[0_2px_4px_rgba(0,0,0,1)] ${token.isMarked ? '' : 'hidden'} pointer-events-none">✕</div>
           <div class="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-black/95 px-1.5 py-0.2 rounded border border-vampire-gold/30 text-[9px] font-cinzel text-vampire-parchment whitespace-nowrap pointer-events-none">${escapeHtml(token.name)}</div>
+          ${tokenPowersHtml(token)}
         `;
       } else {
         const initials = escapeHtml(token.name.substring(0, 2).toUpperCase());
@@ -3383,8 +4541,11 @@
           </div>
           <div class="token-mark absolute inset-0 flex items-center justify-center text-red-600 font-gothic text-3xl font-black drop-shadow-[0_2px_4px_rgba(0,0,0,1)] ${token.isMarked ? '' : 'hidden'} pointer-events-none">✕</div>
           <div class="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-black/95 px-1.5 py-0.2 rounded border border-vampire-gold/30 text-[9px] font-cinzel text-vampire-parchment whitespace-nowrap pointer-events-none">${escapeHtml(token.name)}</div>
+          ${tokenPowersHtml(token)}
         `;
       }
+
+      bindTokenPowers(el);
 
       if (canControlToken(token)) {
         el.addEventListener('click', (e) => {
@@ -3435,13 +4596,14 @@
           if (!isDragging) return;
           isDragging = false;
           el.dataset.dragging = '0';
-          if (el.matches(':hover')) showTokenHover(token, el);
-          el.releasePointerCapture?.(evt.pointerId);
           document.removeEventListener('pointermove', onPointerMove);
           document.removeEventListener('pointerup', onPointerUp);
           if (hasMoved) {
             broadcastRoomMessage({ type: 'UPDATE_TOKEN', payload: token });
+            revealFogAroundToken(token);
           }
+          try { el.releasePointerCapture?.(evt.pointerId); } catch (err) {}
+          if (el.matches(':hover')) showTokenHover(token, el);
         };
 
         el.addEventListener('pointerdown', onPointerDown);
@@ -3455,6 +4617,278 @@
 
       return el;
     }
+
+    let pendingCreatureImage = null;
+
+    function creaturesOnActiveLayer() {
+      if (!state.activeMapLayerId) return [];
+      return state.creatures.filter(c => c.layerId === state.activeMapLayerId);
+    }
+
+    function dropCreaturesForLayer(id) {
+      if (!id) return;
+      const before = state.creatures.length;
+      state.creatures = state.creatures.filter(c => c.layerId !== id);
+      if (state.selectedCreatureId && !state.creatures.some(c => c.id === state.selectedCreatureId)) {
+        state.selectedCreatureId = null;
+        updateCreatureControls();
+      }
+      if (before !== state.creatures.length) renderCreatures();
+    }
+
+    function updateCreatureControls() {
+      const bar = document.getElementById('creatureControls');
+      const label = document.getElementById('selectedCreatureLabel');
+      const creature = state.creatures.find(c => c.id === state.selectedCreatureId);
+      if (!bar) return;
+      if (!creature || state.role !== 'storyteller') {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+        return;
+      }
+      bar.classList.remove('hidden');
+      bar.classList.add('flex');
+      if (label) label.textContent = creature.name || 'Monstro';
+    }
+
+    function selectCreature(id) {
+      state.selectedCreatureId = id || null;
+      if (id && state.selectedTokenId) window.selectToken(null);
+      document.querySelectorAll('.creature-token').forEach(el => {
+        el.classList.toggle('ring-2', el.id === id);
+        el.classList.toggle('ring-red-500', el.id === id);
+      });
+      updateCreatureControls();
+    }
+
+    function publishCreature(creature) {
+      broadcastRoomMessage({ type: 'CREATURE_UPSERT', payload: creature });
+      scheduleSceneSave();
+    }
+
+    function applyRemoteCreature(raw) {
+      if (!raw || !raw.id) return;
+      const idx = state.creatures.findIndex(c => c.id === raw.id);
+      if (idx === -1) state.creatures.push(raw);
+      else state.creatures[idx] = raw;
+      renderCreatures();
+    }
+
+    function applyRemoteCreatureRemoval(id) {
+      if (!id) return;
+      state.creatures = state.creatures.filter(c => c.id !== id);
+      if (state.selectedCreatureId === id) selectCreature(null);
+      renderCreatures();
+    }
+
+    function renderCreatures() {
+      const layer = document.getElementById('creaturesLayer');
+      if (!layer) return;
+      layer.innerHTML = '';
+      creaturesOnActiveLayer().forEach(creature => layer.appendChild(createCreatureElement(creature)));
+      applyCreatureFog();
+      if (state.selectedCreatureId) {
+        const el = document.getElementById(state.selectedCreatureId);
+        if (el) el.classList.add('ring-2', 'ring-red-500');
+      }
+      updateCreatureControls();
+    }
+
+    function createCreatureElement(creature) {
+      const el = document.createElement('div');
+      el.id = creature.id;
+      el.className = 'creature-token absolute flex items-center justify-center select-none -translate-x-1/2 -translate-y-1/2 pointer-events-auto';
+      el.style.left = (creature.percentX || 50) + '%';
+      el.style.top = (creature.percentY || 50) + '%';
+      el.style.width = (creature.size || 72) + 'px';
+      el.style.height = (creature.size || 72) + 'px';
+      el.style.zIndex = '26';
+      if (state.role === 'storyteller') el.classList.add('cursor-grab');
+      const img = creature.image
+        ? `<img src="${creature.image}" alt="" class="w-full h-full object-contain pointer-events-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)]">`
+        : `<div class="w-full h-full rounded-lg border-2 border-red-900 bg-black/80 flex items-center justify-center font-gothic text-xl text-red-300 pointer-events-none">${escapeHtml((creature.name || 'M').slice(0, 2).toUpperCase())}</div>`;
+      el.innerHTML = `
+        ${img}
+        <div class="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-black/95 px-1.5 rounded border border-red-950 text-[9px] font-cinzel text-red-200 whitespace-nowrap pointer-events-none">${escapeHtml(creature.name || 'Monstro')}</div>
+      `;
+
+      el.addEventListener('mouseenter', () => {
+        if (el.dataset.dragging === '1') return;
+        showCreatureHover(creature, el);
+      });
+      el.addEventListener('mouseleave', () => hideTokenHover(creature.id));
+
+      if (state.role === 'storyteller') {
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectCreature(creature.id);
+        });
+        let isDragging = false;
+        let hasMoved = false;
+        const onPointerDown = (evt) => {
+          selectCreature(creature.id);
+          isDragging = true;
+          hasMoved = false;
+          el.dataset.dragging = '1';
+          hideTokenHover(creature.id);
+          el.setPointerCapture?.(evt.pointerId);
+          document.addEventListener('pointermove', onPointerMove);
+          document.addEventListener('pointerup', onPointerUp);
+        };
+        const onPointerMove = (evt) => {
+          if (!isDragging) return;
+          hasMoved = true;
+          const currentLayer = document.getElementById('creaturesLayer');
+          if (!currentLayer) return;
+          const rect = currentLayer.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          let pctX = ((evt.clientX - rect.left) / rect.width) * 100;
+          let pctY = ((evt.clientY - rect.top) / rect.height) * 100;
+          pctX = Math.max(0, Math.min(100, pctX));
+          pctY = Math.max(0, Math.min(100, pctY));
+          creature.percentX = pctX;
+          creature.percentY = pctY;
+          el.style.left = pctX + '%';
+          el.style.top = pctY + '%';
+        };
+        const onPointerUp = (evt) => {
+          if (!isDragging) return;
+          isDragging = false;
+          el.dataset.dragging = '0';
+          el.releasePointerCapture?.(evt.pointerId);
+          document.removeEventListener('pointermove', onPointerMove);
+          document.removeEventListener('pointerup', onPointerUp);
+          if (hasMoved) publishCreature(creature);
+          if (el.matches(':hover')) showCreatureHover(creature, el);
+        };
+        el.addEventListener('pointerdown', onPointerDown);
+      }
+      return el;
+    }
+
+    function showCreatureHover(creature, el) {
+      const card = document.getElementById('tokenHoverCard');
+      if (!card || !creature || !el) return;
+      const ability = creature.ability ? escapeHtml(creature.ability) : 'Sem habilidade anotada.';
+      card.innerHTML = `<div class="p-2.5 space-y-1">
+        <div class="font-cinzel text-sm font-bold text-red-200">${escapeHtml(creature.name || 'Monstro')}</div>
+        <p class="text-[10px] font-cinzel text-gray-300 leading-snug">${ability}</p>
+      </div>`;
+      card.classList.remove('hidden');
+      const rect = el.getBoundingClientRect();
+      const margin = 10;
+      const cw = card.offsetWidth || 220;
+      const ch = card.offsetHeight || 80;
+      let left = rect.right + margin;
+      let top = rect.top;
+      if (left + cw > window.innerWidth - 8) left = rect.left - cw - margin;
+      if (left < 8) left = 8;
+      if (top + ch > window.innerHeight - 8) top = window.innerHeight - ch - 8;
+      if (top < 8) top = 8;
+      card.style.left = left + 'px';
+      card.style.top = top + 'px';
+      card.dataset.tokenId = creature.id;
+    }
+
+    window.openCreatureModal = function() {
+      if (state.role !== 'storyteller') return;
+      if (!state.activeMapLayerId) {
+        alert('Abra um cenário antes de colocar o monstro. A imagem fica presa ao andar que está na mesa.');
+        return;
+      }
+      pendingCreatureImage = null;
+      const name = document.getElementById('creatureNameInput');
+      const ability = document.getElementById('creatureAbilityInput');
+      const status = document.getElementById('creatureImageStatus');
+      if (name) name.value = '';
+      if (ability) ability.value = '';
+      if (status) status.textContent = 'Sem imagem ainda. Um monstro sem retrato usa as iniciais.';
+      const modal = document.getElementById('creatureModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeCreatureModal = function() {
+      const modal = document.getElementById('creatureModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.handleCreatureFile = function(e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        compressImageForNetwork(reader.result, 512, 0.85, (small) => {
+          pendingCreatureImage = small;
+          const status = document.getElementById('creatureImageStatus');
+          if (status) status.textContent = 'Retrato pronto. Se o fundo era transparente, ele continua transparente.';
+        }, true);
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.createCreature = function() {
+      if (state.role !== 'storyteller' || !state.activeMapLayerId) return;
+      const name = (document.getElementById('creatureNameInput').value || '').trim() || 'Monstro';
+      const ability = (document.getElementById('creatureAbilityInput').value || '').trim().slice(0, 280);
+      const creature = {
+        id: 'cre_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        layerId: state.activeMapLayerId,
+        name: name.slice(0, 28),
+        ability: ability,
+        image: pendingCreatureImage || null,
+        percentX: 40 + Math.random() * 20,
+        percentY: 40 + Math.random() * 20,
+        size: 72
+      };
+      state.creatures.push(creature);
+      renderCreatures();
+      selectCreature(creature.id);
+      publishCreature(creature);
+      closeCreatureModal();
+    };
+
+    window.modifySelectedCreatureSize = function(delta) {
+      const creature = state.creatures.find(c => c.id === state.selectedCreatureId);
+      if (!creature || state.role !== 'storyteller') return;
+      creature.size = Math.max(36, Math.min(180, (creature.size || 72) + delta));
+      renderCreatures();
+      publishCreature(creature);
+    };
+
+    window.renameSelectedCreature = function() {
+      const creature = state.creatures.find(c => c.id === state.selectedCreatureId);
+      if (!creature || state.role !== 'storyteller') return;
+      const name = prompt('Nome do monstro:', creature.name || '');
+      if (!name || !name.trim()) return;
+      creature.name = name.trim().slice(0, 28);
+      renderCreatures();
+      publishCreature(creature);
+    };
+
+    window.editSelectedCreatureAbility = function() {
+      const creature = state.creatures.find(c => c.id === state.selectedCreatureId);
+      if (!creature || state.role !== 'storyteller') return;
+      const ability = prompt('Habilidade (aparece ao passar o mouse):', creature.ability || '');
+      if (ability == null) return;
+      creature.ability = ability.trim().slice(0, 280);
+      publishCreature(creature);
+    };
+
+    window.deleteSelectedCreature = function() {
+      const creature = state.creatures.find(c => c.id === state.selectedCreatureId);
+      if (!creature || state.role !== 'storyteller') return;
+      if (!confirm('Tirar ' + (creature.name || 'este monstro') + ' do cenário?')) return;
+      state.creatures = state.creatures.filter(c => c.id !== creature.id);
+      broadcastRoomMessage({ type: 'CREATURE_REMOVE', payload: { id: creature.id } });
+      scheduleSceneSave();
+      selectCreature(null);
+      renderCreatures();
+    };
 
     // ==========================================
     // ROLAGENS (V5)
@@ -3472,16 +4906,21 @@
 
 
     window.handleLeaveRoom = function() {
-      if (confirm("Deseja abandonar este santuário e voltar à escuridão?")) {
-        broadcastRoomMessage({ type: 'PEER_LEAVE', payload: { name: state.name } });
-        if (state.localStream) {
-          state.localStream.getTracks().forEach(t => t.stop());
-        }
-        location.reload();
+      if (!confirm("Deseja abandonar este santuário e voltar à escuridão?")) return;
+      const mine = typeof visibleSheets === 'function' ? visibleSheets() : [];
+      if (mine.length && confirm('Quer baixar a ficha neste computador antes de sair?')) {
+        if (state.role === 'storyteller' && mine.length > 1) downloadAllSheetsZip();
+        else mine.forEach(sheet => downloadSheet(sheet.id));
       }
+      broadcastRoomMessage({ type: 'PEER_LEAVE', payload: { name: state.name } });
+      if (state.localStream) {
+        state.localStream.getTracks().forEach(t => t.stop());
+      }
+      setTimeout(() => location.reload(), 500);
     };
 
     window.addEventListener('beforeunload', () => {
+      if (state.role === 'storyteller') saveRoomScene();
       if (state.name && state.room) {
         broadcastRoomMessage({ type: 'PEER_LEAVE', payload: { name: state.name } });
       }
@@ -3860,8 +5299,9 @@
           try {
             videoStream = await navigator.mediaDevices.getUserMedia({
               video: {
-                width: { ideal: 640 },
-                height: { ideal: 480 },
+                width: { ideal: 480, max: 640 },
+                height: { ideal: 360, max: 480 },
+                frameRate: { ideal: 15, max: 15 },
                 facingMode: 'user'
               }
             });
@@ -3871,6 +5311,13 @@
 
           const newVideoTrack = videoStream.getVideoTracks()[0];
           newVideoTrack.enabled = true;
+          try {
+            await newVideoTrack.applyConstraints({
+              width: { ideal: 480, max: 640 },
+              height: { ideal: 360, max: 480 },
+              frameRate: { ideal: 15, max: 15 }
+            });
+          } catch (constraintErr) {}
 
           if (state.localStream) {
             state.localStream.getVideoTracks().forEach(t => {
@@ -4502,7 +5949,8 @@
     // ==========================================
     // FICHAS DA COTERIE (localStorage)
     // ==========================================
-    const SHEET_STORAGE_KEY = 'vtm_character_sheets_v1';
+    const SHEET_STORAGE_PREFIX = 'vtm_character_sheets_v1';
+    const SHEET_LEGACY_MIGRATED = 'vtm_sheets_legacy_migrated';
     const SHEET_FIELD_CLASS = 'w-full bg-vampire-black border border-vampire-ash rounded-lg px-2 py-1.5 text-xs text-vampire-parchment focus:outline-none focus:border-vampire-gold disabled:opacity-70';
     const sheetUi = { showAllSkills: false, ready: false };
 
@@ -4622,27 +6070,64 @@
       sheet.hunger = clampInt(sheet.hunger, 0, 5);
       sheet.humanity = clampInt(sheet.humanity, 0, 10);
       sheet.bloodPotency = clampInt(sheet.bloodPotency, 0, 10);
+      syncStains(sheet);
       SHEET_TEXT_KEYS.forEach(k => { if (sheet[k] == null) sheet[k] = ''; });
+      sheet.room = (sheet.room || (state.room || '')).trim().toUpperCase();
       if (!sheet.id) sheet.id = 'sheet_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       syncDerivedTracks(sheet);
       return sheet;
     }
 
-    function loadSheetsFromStorage() {
+    function sheetStorageKey(room) {
+      return SHEET_STORAGE_PREFIX + '::' + String(room || '').trim().toUpperCase();
+    }
+
+    function currentRoomName() {
+      return (state.room || '').trim().toUpperCase();
+    }
+
+    function migrateLegacySheetsOnce() {
+      if (localStorage.getItem(SHEET_LEGACY_MIGRATED) === '1') return;
+      const savedRoom = (localStorage.getItem('vtm_saved_room') || '').trim().toUpperCase();
+      const legacy = localStorage.getItem(SHEET_STORAGE_PREFIX);
+      if (savedRoom && legacy) {
+        const dest = sheetStorageKey(savedRoom);
+        if (!localStorage.getItem(dest)) {
+          localStorage.setItem(dest, legacy);
+          const removed = localStorage.getItem(SHEET_STORAGE_PREFIX + '_removed');
+          if (removed) localStorage.setItem(dest + '_removed', removed);
+        }
+      }
+      localStorage.setItem(SHEET_LEGACY_MIGRATED, '1');
+    }
+
+    function activateRoomSheets() {
+      const room = currentRoomName();
+      state.sheets = [];
+      state.removedSheetIds = [];
+      if (!room) return;
       try {
-        const raw = localStorage.getItem(SHEET_STORAGE_KEY);
+        const raw = localStorage.getItem(sheetStorageKey(room));
         const parsed = raw ? JSON.parse(raw) : [];
-        if (!Array.isArray(parsed)) return [];
-        return parsed.map(item => normalizeSheet(item));
+        state.sheets = (Array.isArray(parsed) ? parsed : []).map(item => normalizeSheet(item)).filter(sheet => sheet.room === room);
       } catch (e) {
-        return [];
+        state.sheets = [];
+      }
+      try {
+        const removed = JSON.parse(localStorage.getItem(sheetStorageKey(room) + '_removed') || '[]');
+        state.removedSheetIds = Array.isArray(removed) ? removed : [];
+      } catch (e) {
+        state.removedSheetIds = [];
       }
     }
 
     function saveSheets() {
+      const room = currentRoomName();
+      if (!room) return;
+      state.sheets.forEach(sheet => { sheet.room = room; });
       try {
-        localStorage.setItem(SHEET_STORAGE_KEY, JSON.stringify(state.sheets));
-        localStorage.setItem(SHEET_STORAGE_KEY + '_removed', JSON.stringify(state.removedSheetIds || []));
+        localStorage.setItem(sheetStorageKey(room), JSON.stringify(state.sheets));
+        localStorage.setItem(sheetStorageKey(room) + '_removed', JSON.stringify(state.removedSheetIds || []));
       } catch (e) {
         const status = document.getElementById('sheetSaveStatus');
         if (status) status.textContent = 'O navegador recusou gravar a ficha.';
@@ -4651,6 +6136,9 @@
 
     function publishSheet(sheet) {
       if (!sheet) return;
+      const room = currentRoomName();
+      if (!room) return;
+      sheet.room = room;
       broadcastRoomMessage({ type: 'SHEET_UPSERT', payload: sheet });
     }
 
@@ -4667,11 +6155,15 @@
 
     function applyRemoteSheet(raw) {
       if (!raw || !raw.id) return;
+      const room = currentRoomName();
+      if (!room) return;
+      if (raw.room && String(raw.room).trim().toUpperCase() !== room) return;
       if (state.removedSheetIds && state.removedSheetIds.includes(raw.id)) {
         broadcastRoomMessage({ type: 'SHEET_REMOVE', payload: { id: raw.id } });
         return;
       }
       const incoming = normalizeSheet(raw);
+      incoming.room = room;
       const idx = state.sheets.findIndex(s => s.id === incoming.id);
       if (idx === -1) state.sheets.push(incoming);
       else if ((incoming.updatedAt || 0) >= (state.sheets[idx].updatedAt || 0)) state.sheets[idx] = incoming;
@@ -4680,6 +6172,7 @@
       if (state.editingSheetId === incoming.id) rerenderEditingSheet();
       else renderSheetList();
       populateTokenSheetSelect();
+      renderAllTokens();
     }
 
     function applyRemoteSheetRemoval(id) {
@@ -4698,6 +6191,7 @@
 
     function touchSheet(sheet) {
       sheet.updatedAt = Date.now();
+      sheet.room = currentRoomName();
       saveSheets();
       publishSheet(sheet);
       const status = document.getElementById('sheetSaveStatus');
@@ -4765,6 +6259,11 @@
       if (s.sup) bits.push(s.sup + (s.sup > 1 ? ' superficiais' : ' superficial'));
       if (s.agg) bits.push(s.agg + (s.agg > 1 ? ' agravados' : ' agravado'));
       return bits.join(', ');
+    }
+
+    function syncStains(sheet) {
+      const slots = Math.max(0, 10 - clampInt(sheet.humanity, 0, 10));
+      sheet.stains = fitTrack(sheet.stains, slots);
     }
 
     function nextBox(box) {
@@ -4835,8 +6334,20 @@
             ? 'bg-vampire-slate border-vampire-parchment/60 text-vampire-parchment'
             : 'bg-vampire-black border-vampire-ash text-gray-600';
         const glyph = box === 'aggravated' ? '✕' : box === 'superficial' ? '/' : '·';
-        return `<button type="button" ${editable ? '' : 'disabled'} data-cycle="${kind}" data-index="${i}" title="Clique: íntegra, superficial, agravada" class="w-6 h-6 rounded-sm border text-[11px] font-bold leading-none ${cls}">${glyph}</button>`;
+        const title = kind === 'stains' ? 'Clique: vazia, risco (/), depois ✕' : 'Clique: íntegra, superficial, agravada';
+        return `<button type="button" ${editable ? '' : 'disabled'} data-cycle="${kind}" data-index="${i}" title="${title}" class="w-6 h-6 rounded-sm border text-[11px] font-bold leading-none ${cls}">${glyph}</button>`;
       }).join('')}</div>`;
+    }
+
+    function stainBlock(sheet, editable) {
+      const track = sheet.stains || [];
+      if (!track.length) {
+        return '<p class="text-[10px] font-cinzel text-gray-500">Humanidade 10: sem casa para mancha.</p>';
+      }
+      return `<div>
+        <div class="text-[10px] font-cinzel text-gray-400 mb-1">Manchas <span class="text-gray-500">risco / e depois ✕</span></div>
+        ${trackButtons(track, 'stains', editable)}
+      </div>`;
     }
 
     function stepper(label, key, value, editable) {
@@ -4931,7 +6442,10 @@
             ${hungerButtons(sheet.hunger, editable)}
           </div>
           <div class="flex flex-wrap items-end gap-4">
-            ${stepper('Humanidade', 'humanity', sheet.humanity, editable)}
+            <div>
+              ${stepper('Humanidade', 'humanity', sheet.humanity, editable)}
+              <div class="mt-1">${stainBlock(sheet, editable)}</div>
+            </div>
             ${stepper('Potência de Sangue', 'bloodPotency', sheet.bloodPotency, editable)}
           </div>
           <div>
@@ -5071,8 +6585,10 @@
           ${stepper('Humanidade', 'humanity', sheet.humanity, editable)}
           ${stepper('Potência', 'bloodPotency', sheet.bloodPotency, editable)}
         </div>
+        <div>${stainBlock(sheet, editable)}</div>
         <div class="flex gap-1">
           <button type="button" data-action="open" class="flex-1 py-1 rounded-lg bg-vampire-black border border-vampire-ash text-[10px] font-cinzel text-vampire-parchment hover:border-vampire-gold/40">${editable ? 'Editar' : 'Ver'}</button>
+          <button type="button" data-action="download" class="px-2 py-1 rounded-lg bg-vampire-black border border-vampire-gold/30 text-[10px] font-cinzel text-vampire-gold">Baixar</button>
           <button type="button" data-action="link" class="flex-1 py-1 rounded-lg bg-vampire-black border border-vampire-gold/30 text-[10px] font-cinzel text-vampire-gold hover:border-vampire-gold">Vincular</button>
           ${editable ? '<button type="button" data-action="delete" class="px-2 py-1 rounded-lg bg-vampire-black border border-red-950 text-[10px] font-cinzel text-red-300">Apagar</button>' : ''}
         </div>
@@ -5088,8 +6604,8 @@
       if (count) count.textContent = visible.length + (visible.length === 1 ? ' ficha' : ' fichas');
       if (hint) {
         hint.textContent = state.role === 'storyteller'
-          ? 'Você vê e altera todas as fichas. Cada jogador só vê a própria.'
-          : 'Só você e o narrador veem esta ficha. Os outros jogadores não têm acesso.';
+          ? 'Nesta sala você vê as fichas de quem entrou aqui, mesmo offline. Outra sala não traz estas fichas.'
+          : 'Só você e o narrador veem esta ficha, e ela fica gravada nesta sala.';
       }
       if (tokenHint) {
         const tok = state.tokens.find(t => t.id === state.selectedTokenId);
@@ -5097,6 +6613,8 @@
           ? 'Token selecionado: ' + tok.name + '. Use Vincular na ficha correspondente.'
           : 'Selecione um token no mapa para vincular a ficha. Passe o mouse nele para ver o resumo.';
       }
+      const zipBtn = document.getElementById('btnDownloadAllSheets');
+      if (zipBtn) zipBtn.classList.toggle('hidden', state.role !== 'storyteller');
       if (!list) return;
       if (!visible.length) {
         list.innerHTML = '<div class="border border-dashed border-vampire-ash/70 rounded-xl p-4 text-center text-[11px] font-cinzel text-gray-500 leading-relaxed">Nenhuma ficha ainda. Crie uma ou anexe o PDF preenchido.</div>';
@@ -5286,7 +6804,7 @@
         <div class="text-[10px] font-cinzel text-gray-300 leading-relaxed"><span class="text-red-400">Saúde</span> ${trackGlyphs(sheet.health)} <span class="text-gray-500">${escapeHtml(trackLabel(sheet.health))}</span></div>
         <div class="text-[10px] font-cinzel text-gray-300"><span class="text-red-400">Fome</span> <span class="tracking-wide text-red-300">${hungerPips(sheet.hunger || 0)}</span></div>
         <div class="text-[10px] font-cinzel text-gray-300 leading-relaxed"><span class="text-vampire-gold">Vontade</span> ${trackGlyphs(sheet.willpower)} <span class="text-gray-500">${escapeHtml(trackLabel(sheet.willpower))}</span></div>
-        <div class="text-[10px] font-cinzel text-gray-400">Humanidade ${sheet.humanity || 0} · Potência ${sheet.bloodPotency || 0}</div>
+        <div class="text-[10px] font-cinzel text-gray-400">Humanidade ${sheet.humanity || 0} ${trackGlyphs(sheet.stains)} · Potência ${sheet.bloodPotency || 0}</div>
         <div class="text-[10px] font-mono text-vampire-parchment/90 leading-relaxed">${attrLine}</div>
         <div class="text-[10px] font-cinzel text-gray-300 leading-snug"><span class="text-gray-500">Habilidades</span> ${skillLine || '—'}${extra > 0 ? ' e mais ' + extra : ''}</div>
         ${discLine ? `<div class="text-[10px] font-cinzel text-gray-300 leading-snug"><span class="text-gray-500">Disciplinas</span> ${discLine}</div>` : ''}
@@ -5342,6 +6860,7 @@
         if (d) {
           d[el.dataset.discField] = el.value;
           syncDerivedTracks(sheet);
+          if (e.type === 'change') renderAllTokens();
         }
       } else if (el.dataset.meritField) {
         const m = sheet.merits[parseInt(el.dataset.index, 10)];
@@ -5371,6 +6890,10 @@
       }
       if (action === 'link') {
         linkSheetToSelectedToken(sheet.id);
+        return;
+      }
+      if (action === 'download') {
+        downloadSheet(sheet.id);
         return;
       }
       if (action === 'delete') {
@@ -5409,7 +6932,7 @@
         return;
       }
       if (trigger.dataset.cycle) {
-        const kind = trigger.dataset.cycle === 'willpower' ? 'willpower' : 'health';
+        const kind = trigger.dataset.cycle === 'willpower' ? 'willpower' : trigger.dataset.cycle === 'stains' ? 'stains' : 'health';
         const index = parseInt(trigger.dataset.index, 10);
         const track = sheet[kind];
         if (!Array.isArray(track) || index < 0 || index >= track.length) return;
@@ -5429,6 +6952,7 @@
         const key = trigger.dataset.step === 'bloodPotency' ? 'bloodPotency' : 'humanity';
         const delta = parseInt(trigger.dataset.delta, 10) || 0;
         sheet[key] = clampInt((sheet[key] || 0) + delta, 0, 10);
+        if (key === 'humanity') syncStains(sheet);
         touchSheet(sheet);
         rerenderEditingSheet();
         return;
@@ -5566,6 +7090,138 @@
       return mapPdfFields(fields);
     }
 
+    function sheetFileBase(sheet) {
+      const raw = (sheet && sheet.name ? sheet.name : 'ficha').trim() || 'ficha';
+      return raw.replace(/[^\w\u00C0-\u024f\- ]+/g, '').trim().replace(/\s+/g, '-') || 'ficha';
+    }
+
+    function sheetExportPayload(sheet) {
+      return { format: 'vtm-sheet', version: 1, sheet: sheet };
+    }
+
+    function downloadBlob(filename, blob) {
+      const a = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function downloadSheet(id) {
+      const sheet = state.sheets.find(s => s.id === id);
+      if (!sheet || !canViewSheet(sheet)) return;
+      const json = JSON.stringify(sheetExportPayload(sheet), null, 2);
+      downloadBlob(sheetFileBase(sheet) + '.json', new Blob([json], { type: 'application/json' }));
+    }
+
+    function downloadEditingSheet() {
+      if (state.editingSheetId) downloadSheet(state.editingSheetId);
+    }
+
+    function crc32Bytes(bytes) {
+      let c = ~0;
+      for (let i = 0; i < bytes.length; i++) {
+        c ^= bytes[i];
+        for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+      }
+      return ~c >>> 0;
+    }
+
+    function buildStoredZip(files) {
+      const enc = new TextEncoder();
+      const locals = [];
+      const centrals = [];
+      let offset = 0;
+      files.forEach(file => {
+        const nameBytes = enc.encode(file.name);
+        const data = file.data;
+        const crc = crc32Bytes(data);
+        const local = new Uint8Array(30);
+        const view = new DataView(local.buffer);
+        view.setUint32(0, 0x04034b50, true);
+        view.setUint16(4, 20, true);
+        view.setUint32(14, crc, true);
+        view.setUint32(18, data.length, true);
+        view.setUint32(22, data.length, true);
+        view.setUint16(26, nameBytes.length, true);
+        locals.push(local, nameBytes, data);
+        const central = new Uint8Array(46);
+        const cv = new DataView(central.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        centrals.push(central, nameBytes);
+        offset += 30 + nameBytes.length + data.length;
+      });
+      const centralSize = centrals.reduce((sum, part) => sum + part.length, 0);
+      const end = new Uint8Array(22);
+      const ev = new DataView(end.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      return new Blob(locals.concat(centrals, [end]), { type: 'application/zip' });
+    }
+
+    function downloadAllSheetsZip() {
+      if (state.role !== 'storyteller') return;
+      const sheets = visibleSheets();
+      if (!sheets.length) {
+        alert('Não há fichas nesta sala para baixar.');
+        return;
+      }
+      const enc = new TextEncoder();
+      const used = new Set();
+      const files = sheets.map((sheet, index) => {
+        let name = sheetFileBase(sheet) + '.json';
+        if (used.has(name)) name = sheetFileBase(sheet) + '-' + (index + 1) + '.json';
+        used.add(name);
+        return { name: name, data: enc.encode(JSON.stringify(sheetExportPayload(sheet), null, 2)) };
+      });
+      downloadBlob((currentRoomName() || 'sala') + '-fichas.zip', buildStoredZip(files));
+    }
+
+    async function handleSheetJsonUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      const status = document.getElementById('sheetImportStatus');
+      if (!file) return;
+      if (!currentRoomName()) {
+        if (status) status.textContent = 'Entre numa sala antes de restaurar a ficha.';
+        return;
+      }
+      try {
+        const text = (await file.text()).replace(/^\uFEFF/, '');
+        const parsed = JSON.parse(text);
+        const raw = parsed && parsed.format === 'vtm-sheet' && parsed.sheet ? parsed.sheet : parsed;
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('bad');
+        const sheet = normalizeSheet(raw);
+        sheet.id = 'sheet_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        if (state.role !== 'storyteller') sheet.owner = state.name || '';
+        sheet.room = currentRoomName();
+        sheet.origin = 'json';
+        sheet.updatedAt = Date.now();
+        state.sheets.push(sheet);
+        saveSheets();
+        publishSheet(sheet);
+        renderSheetList();
+        if (status) status.textContent = (sheet.name || 'Ficha') + ' voltou para esta sala.';
+        openSheetModal(sheet.id);
+      } catch (err) {
+        if (status) status.textContent = 'Não reconheci este JSON. Use o arquivo baixado em Baixar.';
+        alert('Não consegui abrir esse JSON. Use o arquivo que o botão Baixar gerou para esta ficha.');
+      }
+    }
+
     async function handleSheetPdfUpload(e) {
       const file = e.target.files && e.target.files[0];
       e.target.value = '';
@@ -5608,14 +7264,10 @@
         const m = document.getElementById('sheetModal');
         if (m && !m.classList.contains('hidden')) closeSheetModal();
       });
-      window.addEventListener('scroll', () => hideTokenHover(), true);
-      state.sheets = loadSheetsFromStorage();
-      try {
-        const removed = JSON.parse(localStorage.getItem(SHEET_STORAGE_KEY + '_removed') || '[]');
-        state.removedSheetIds = Array.isArray(removed) ? removed : [];
-      } catch (e) {
-        state.removedSheetIds = [];
-      }
+      window.addEventListener('scroll', () => {
+        hideTokenHover();
+        hidePowerNote();
+      }, true);
       renderSheetList();
     }
 
